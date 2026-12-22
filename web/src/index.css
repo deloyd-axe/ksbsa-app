@@ -1479,8 +1479,14 @@ html.exam-blackout-active .exam-sheet-content {
 }
 
 .auth-slide-title--student {
-  font-size: clamp(21px, 5.8vw, 25px);
-  line-height: 1.04;
+  position: absolute;
+  left: 24px;
+  top: 54%;
+  transform: translateY(-50%);
+  z-index: 3;
+  font-size: clamp(30px, 8.2vw, 35px);
+  line-height: 1.15;
+  letter-spacing: -0.025em;
   white-space: nowrap;
 }
 
@@ -1581,11 +1587,11 @@ html.exam-blackout-active .exam-sheet-content {
 }
 
 .auth-spark--b {
-  left: 26px;
-  bottom: 44px;
-  width: 12px;
-  height: 12px;
-  opacity: 0.9;
+  left: 24px;
+  bottom: 30px;
+  width: 11px;
+  height: 11px;
+  opacity: 0.75;
 }
 
 .auth-spark--c {
@@ -1653,7 +1659,7 @@ html.exam-blackout-active .exam-sheet-content {
 
 /* Slide 2 — the student with her books. */
 .auth-slide--student {
-  padding: calc(var(--safe-top) + 108px) 24px 0;
+  padding: 0;
 }
 
 .auth-disc--student {

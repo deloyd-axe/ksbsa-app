@@ -37,6 +37,7 @@ function isMobileBrowser(): boolean {
 /**
  * Brief bottom-sheet guide shown once per cold mobile web visit (sessionStorage)
  * when the app is not yet installed as a standalone PWA or running in the APK.
+ * Displays separate Android and iOS (Safari) instructions since install steps differ.
  */
 export function InstallAppPrompt() {
   const [open, setOpen] = useState(false);
@@ -46,7 +47,6 @@ export function InstallAppPrompt() {
   useEffect(() => {
     if (isStandalone() || isNativeWebView() || !isMobileBrowser()) return;
 
-    // Only skip if dismissed earlier in this exact browser session (shows again on a cold visit).
     let alreadySeen = false;
     try {
       alreadySeen = window.sessionStorage.getItem(SESSION_KEY) === '1';
@@ -106,7 +106,104 @@ export function InstallAppPrompt() {
 
   if (!open) return null;
 
-  const isIos = platform === 'ios';
+  const isIosFirst = platform === 'ios';
+
+  const androidBlock = (
+    <div key="android" className="rounded-[18px] bg-tile p-3.5">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <span className="font-display text-[12px] font-extrabold uppercase tracking-[0.04em] text-blue-ink">
+          Android (Chrome / Edge)
+        </span>
+        {platform === 'android' && (
+          <span className="rounded-full bg-blue-tint px-2 py-0.5 text-[10px] font-bold text-blue-ink">
+            Your device
+          </span>
+        )}
+      </div>
+      {deferredPrompt ? (
+        <button
+          type="button"
+          onClick={() => void triggerInstall()}
+          className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-blue text-[14px] font-bold text-white active:scale-[0.98]"
+        >
+          <Download size={16} strokeWidth={2.2} aria-hidden="true" />
+          Install app
+        </button>
+      ) : (
+        <ol className="space-y-1.5 text-[12.5px] leading-snug text-ink">
+          <li className="flex items-center gap-2">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-tint text-[11px] font-extrabold text-blue-ink">
+              1
+            </span>
+            <span className="flex flex-wrap items-center gap-1">
+              Tap the browser menu
+              <MoreVertical size={13} strokeWidth={2.2} className="inline text-blue-ink" aria-hidden="true" />
+            </span>
+          </li>
+          <li className="flex items-center gap-2">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-tint text-[11px] font-extrabold text-blue-ink">
+              2
+            </span>
+            <span>
+              Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>
+            </span>
+          </li>
+          <li className="flex items-center gap-2">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-tint text-[11px] font-extrabold text-blue-ink">
+              3
+            </span>
+            <span>
+              Confirm <strong>Install</strong>
+            </span>
+          </li>
+        </ol>
+      )}
+    </div>
+  );
+
+  const iosBlock = (
+    <div key="ios" className="rounded-[18px] bg-tile p-3.5">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <span className="font-display text-[12px] font-extrabold uppercase tracking-[0.04em] text-blue-ink">
+          iPhone / iPad (Safari)
+        </span>
+        {platform === 'ios' && (
+          <span className="rounded-full bg-blue-tint px-2 py-0.5 text-[10px] font-bold text-blue-ink">
+            Your device
+          </span>
+        )}
+      </div>
+      <ol className="space-y-1.5 text-[12.5px] leading-snug text-ink">
+        <li className="flex items-center gap-2">
+          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-tint text-[11px] font-extrabold text-blue-ink">
+            1
+          </span>
+          <span className="flex flex-wrap items-center gap-1">
+            Tap <strong>Share</strong>
+            <Share size={13} strokeWidth={2.2} className="inline text-blue-ink" aria-hidden="true" />
+            in Safari
+          </span>
+        </li>
+        <li className="flex items-center gap-2">
+          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-tint text-[11px] font-extrabold text-blue-ink">
+            2
+          </span>
+          <span className="flex flex-wrap items-center gap-1">
+            Tap <strong>Add to Home Screen</strong>
+            <PlusSquare size={13} strokeWidth={2.2} className="inline text-blue-ink" aria-hidden="true" />
+          </span>
+        </li>
+        <li className="flex items-center gap-2">
+          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-tint text-[11px] font-extrabold text-blue-ink">
+            3
+          </span>
+          <span>
+            Tap <strong>Add</strong> at top right
+          </span>
+        </li>
+      </ol>
+    </div>
+  );
 
   return (
     <div
@@ -137,8 +234,8 @@ export function InstallAppPrompt() {
               >
                 Install KSBSA App
               </h2>
-              <p className="mt-0.5 text-[12.5px] font-medium text-muted">
-                Add it to your home screen for quick, full-screen access.
+              <p className="mt-0.5 text-[12px] font-medium text-muted">
+                Steps differ slightly between Android and iOS.
               </p>
             </div>
           </div>
@@ -152,78 +249,9 @@ export function InstallAppPrompt() {
           </button>
         </div>
 
-        {deferredPrompt ? (
-          <button
-            type="button"
-            onClick={() => void triggerInstall()}
-            className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-blue text-[15px] font-bold text-white active:scale-[0.98]"
-          >
-            <Download size={17} strokeWidth={2.2} aria-hidden="true" />
-            Install app
-          </button>
-        ) : (
-          <ol className="mt-4 space-y-2 rounded-[18px] bg-tile p-3.5 text-[13px] text-ink">
-            {isIos ? (
-              <>
-                <li className="flex items-center gap-2.5">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-tint text-[11.5px] font-extrabold text-blue-ink">
-                    1
-                  </span>
-                  <span className="flex flex-wrap items-center gap-1">
-                    Tap the <strong>Share</strong> icon
-                    <Share size={14} strokeWidth={2.2} className="inline text-blue-ink" aria-hidden="true" />
-                    in Safari
-                  </span>
-                </li>
-                <li className="flex items-center gap-2.5">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-tint text-[11.5px] font-extrabold text-blue-ink">
-                    2
-                  </span>
-                  <span className="flex flex-wrap items-center gap-1">
-                    Scroll and tap <strong>Add to Home Screen</strong>
-                    <PlusSquare size={14} strokeWidth={2.2} className="inline text-blue-ink" aria-hidden="true" />
-                  </span>
-                </li>
-                <li className="flex items-center gap-2.5">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-tint text-[11.5px] font-extrabold text-blue-ink">
-                    3
-                  </span>
-                  <span>
-                    Tap <strong>Add</strong> in the top-right corner
-                  </span>
-                </li>
-              </>
-            ) : (
-              <>
-                <li className="flex items-center gap-2.5">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-tint text-[11.5px] font-extrabold text-blue-ink">
-                    1
-                  </span>
-                  <span className="flex flex-wrap items-center gap-1">
-                    Tap your browser menu
-                    <MoreVertical size={14} strokeWidth={2.2} className="inline text-blue-ink" aria-hidden="true" />
-                  </span>
-                </li>
-                <li className="flex items-center gap-2.5">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-tint text-[11.5px] font-extrabold text-blue-ink">
-                    2
-                  </span>
-                  <span>
-                    Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>
-                  </span>
-                </li>
-                <li className="flex items-center gap-2.5">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-tint text-[11.5px] font-extrabold text-blue-ink">
-                    3
-                  </span>
-                  <span>
-                    Confirm <strong>Install</strong> to place it on your home screen
-                  </span>
-                </li>
-              </>
-            )}
-          </ol>
-        )}
+        <div className="mt-3.5 space-y-2.5">
+          {isIosFirst ? [iosBlock, androidBlock] : [androidBlock, iosBlock]}
+        </div>
 
         <button
           type="button"
