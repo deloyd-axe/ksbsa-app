@@ -6,18 +6,18 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#F4F1EA",
+  "background_color": "#004AAD",
   "theme_color": "#004AAD",
   "icons": [
     {
-      "src": "images/ksb-logo-emblem.png",
-      "sizes": "500x500",
+      "src": "images/ksb-icon-blue.png",
+      "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "images/ksb-logo-emblem.png",
-      "sizes": "500x500",
+      "src": "images/ksb-icon-blue.png",
+      "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
     }
