@@ -1,7 +1,7 @@
 ---
 name: ksbsa-mobile-app
 description: "Build or extend the KSBSA Resource Portal main-user mobile app: clean interfaces, colour/icon rules, tokens, Google auth gate, profile, quizzes, downloads."
-version: 2.7.1
+version: 2.7.2
 license: MIT
 metadata:
   tags: [mobile, react, vite, tailwind, design-system, ksbsa, clean-ui, icon-system, copy-rules, quiz, downloads]
@@ -257,6 +257,8 @@ Colour is a **role**, not a mood. ~90–95% of the screen is neutral paper/tile/
 Run `tsc` + `vite build`, then the visual (320/393/768/1280 × light/dark) and interaction passes in `references/qa-checklist.md`, then the Living rules gate. The pitfalls section there covers failures that actually happened: tiny icons from `w-12 px-0`, unlayered CSS beating utilities, `--surface-2` invisibility on grey, forced-light ordering, profile edits wiping the photo, hard-coded `backTo`, tab-grid mismatch, poster placement, HMR during captures, `.port` lock in the harness.
 
 ## Rules changelog
+
+- **2.7.2 (2026-12-22)** — **Quiz cloud sync wired.** `VITE_SUPABASE_URL` (`https://cvnrfjughnmobkjzqoof.supabase.co`) and `VITE_SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_…`, client-safe, the `apikey` header only) are repo variables on `deloyd-axe/ksbsa-app`, passed into the Pages build (`web.yml`), and in `web/.env.local` for the 5174 preview. Supabase REST reflects the GitHub Pages origin (`Access-Control-Allow-Origin: https://deloyd-axe.github.io`) and both `exam_submissions` and `course_settings` answer 200 with the publishable key — so quiz config gate, submissions and attempt deletes sync from the app and site.
 
 - **2.7.1 (2026-12-22)** — **CI: Gradle plugin portal fallback.** GitHub runners intermittently fail resolving `org.gradle.toolchains.foojay-resolver-convention:1.0.0` from plugins.gradle.org (`Plugin [...] was not found ... Searched in: MavenRepo, Google, Gradle Central Plugin Repository`, from `node_modules/@react-native/gradle-plugin/settings.gradle.kts:16`). The Android workflow now writes `~/.gradle/init.d/plugin-mirror.gradle` with `beforeSettings { settings -> settings.pluginManagement.repositories { maven { url = uri('https://maven.aliyun.com/repository/gradle-plugin') } } }` — `beforeSettings` fires for included builds too (verified locally: root + @react-native/gradle-plugin + expo plugin builds).
 
