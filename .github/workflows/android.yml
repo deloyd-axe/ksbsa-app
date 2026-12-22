@@ -42,12 +42,16 @@ jobs:
         run: |
           cd android
           ./gradlew assembleRelease --no-daemon
+      - name: Name the APK
+        run: |
+          VERSION=$(node -p "require('./app.json').expo.version")
+          cp android/app/build/outputs/apk/release/app-release.apk "android/app/build/outputs/apk/release/ksbsa-app-android-v${VERSION}.apk"
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: android-v${{ github.run_number }}
           name: KSBSA app — Android v${{ github.run_number }}
-          files: native/android/app/build/outputs/apk/release/app-release.apk
+          files: native/android/app/build/outputs/apk/release/ksbsa-app-android-v*.apk
           generate_release_notes: true
           body: |
             Android release APK for the KSBSA Resource Portal app (package `com.deloydaxe.ksbsa`).

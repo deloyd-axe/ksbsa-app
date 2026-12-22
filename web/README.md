@@ -7,7 +7,7 @@ Built with React 19, TypeScript, Vite, Tailwind CSS v4, React Router and lucide-
 ## Run
 
 ```bash
-# from this folder (the app root: mobile/main)
+# from this folder (the app root: apps/consumer/web)
 npm install          # deps are declared in package.json — one-time
 npm run dev          # http://127.0.0.1:5174
 ```
@@ -22,7 +22,7 @@ npm run preview      # http://127.0.0.1:4174
 
 ### Workspace layout
 
-This folder is the standalone main-user app. It sits in the shared KSBSA mobile workspace as `mobile/main/`, beside `../admin/` (admin app — reference only) and `../shared/` (shared tokens snapshot, fonts, brand assets, phone frame). All paths written in the docs and rules are relative, so the folder can be renamed or moved without touching code. The portable design/engineering rules live in `.agents/skills/ksbsa-mobile-app/SKILL.md` (local copy) and are mirrored to the workspace-level universal skills folder `../../.agents/skills/ksbsa-mobile-app/`.
+This folder is the standalone main-user app. It sits in the shared KSBSA mobile workspace as `apps/consumer/web/`, beside `../../admin/` (admin app — reference only) and `../../shared/` (shared tokens snapshot, fonts, brand assets, phone frame). All paths written in the docs and rules are relative, so the folder can be renamed or moved without touching code. The portable design/engineering rules live in `.agents/skills/ksbsa-mobile-app/SKILL.md` (local copy) and are mirrored to the workspace-level universal skills folder `../../.agents/skills/ksbsa-mobile-app/`.
 
 ## What you see
 

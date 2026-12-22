@@ -1,6 +1,6 @@
 # KSBSA Mobile — Design System & Handoff
 
-Shared contract for the main-user mobile app (and the token source the admin desk imports). Tokens live in `src/design/tokens.css`. The app lives at `mobile/main/` in the shared mobile workspace (siblings: `../shared/` tokens/fonts/assets, `../admin/` admin app); every path here is relative, never absolute.
+Shared contract for the main-user mobile app (and the token source the admin desk imports). Tokens live in `src/design/tokens.css`. The app lives at `apps/consumer/web/` in the shared mobile workspace (siblings: `../../shared/` tokens/fonts/assets, `../../admin/` admin app); every path here is relative, never absolute.
 
 > **Living document.** Every rule below was learned from the user's follow-ups on this build. The canonical, portable rule set (with examples and checklists) is `.agents/skills/ksbsa-mobile-app/SKILL.md` + `references/`. Whenever a new rule, correction, rejection or token is learned, update that skill **and** this file before calling a task done.
 

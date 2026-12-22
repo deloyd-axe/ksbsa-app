@@ -1,6 +1,6 @@
 # KSBSA Mobile — Design System Reference
 
-> **Shared with the admin desk:** the same shape, icon, type and colour-role rules apply to `../admin/` — see [shared-brand-rules.md](shared-brand-rules.md) for the cross-surface contract and allowed differences.
+> **Shared with the admin desk:** the same shape, icon, type and colour-role rules apply to `../../admin/` — see [shared-brand-rules.md](shared-brand-rules.md) for the cross-surface contract and allowed differences.
 >
 > **Living document.** Every rule below was learned from the user's follow-ups on this build. Whenever a new rule, correction, rejection or token is learned, update this file (and `SKILL.md` if it belongs in the constitution) **before** the task is called done — see `SKILL.md` → "Living rules — compulsory update protocol". Micro-values (exact px, strings, thresholds, keys) live in [`detail-register.md`](detail-register.md); the six themes in §1 are examples of how exhaustive the rules must be — nothing is too small to write down.
 

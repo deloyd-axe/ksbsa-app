@@ -1,12 +1,12 @@
 # Shared brand rules — student app + admin desk (unified)
 
 The KSBSA Resource Portal mobile product is **two surfaces, one brand**: the student app
-(`mobile/main/`, this app) and the admin app (`mobile/admin/` — prototype + Expo port, its
+(`apps/consumer/web/`, this app) and the admin app (`apps/admin/` — prototype + Expo port, its
 rules in `admin/RULES.md` and `admin/DESIGN.md`). Both feel like one product: calm, exact,
 academic; near-white ground, ink, one blue accent, soft rounded geometry, heavy legible type.
 
 Whenever a shared rule changes, update **all four places together**: this skill,
-`mobile/main/src/design/tokens.css`, `mobile/shared/tokens.css`, and the admin prototype's
+`apps/consumer/web/src/design/tokens.css`, `apps/shared/tokens.css`, and the admin prototype's
 `Unified brand pass` block at the end of `admin/prototype/app.css` (plus
 `admin/ksbsa-admin-mobile/src/theme.ts` for the Expo port).
 
