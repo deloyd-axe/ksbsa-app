@@ -1,0 +1,52 @@
+name: Android release APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'native/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: native/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Prebuild Android project
+        env:
+          EXPO_PUBLIC_API_BASE: https://ksbsamaterials.vercel.app
+          EXPO_PUBLIC_WEB_APP_URL: https://deloyd-axe.github.io/ksbsa-app
+        run: npx expo prebuild --platform android --no-install
+      - name: Build release APK
+        run: |
+          cd android
+          ./gradlew assembleRelease --no-daemon
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-v${{ github.run_number }}
+          name: KSBSA app — Android v${{ github.run_number }}
+          files: native/android/app/build/outputs/apk/release/app-release.apk
+          generate_release_notes: true
+          body: |
+            Android release APK for the KSBSA Resource Portal app (package `com.deloydaxe.ksbsa`).
+            Download the APK on an Android phone to install it.

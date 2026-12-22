@@ -1,0 +1,25 @@
+{
+  "name": "KSBSA Resource Portal",
+  "short_name": "KSBSA",
+  "description": "Lecture slides, course outlines, handouts and past questions for KNUST School of Business students.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F4F1EA",
+  "theme_color": "#004AAD",
+  "icons": [
+    {
+      "src": "images/ksb-logo-emblem.png",
+      "sizes": "500x500",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "images/ksb-logo-emblem.png",
+      "sizes": "500x500",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

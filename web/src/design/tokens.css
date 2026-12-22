@@ -1,0 +1,251 @@
+/* KSBSA mobile design tokens — shared with the admin desk session.
+   Light: near-white ground, grouping by spacing and type. Dark A: our own dark
+   (surface steps + hairlines). Dark B: the admin desk's dark palette (muted #96928A,
+   amber warn tokens, 16px panel radius). Force with data-theme="light" |
+   "dark" | "dark-b" on <html>; with no attribute the app follows the system
+   setting using our own Light / Dark A. */
+
+@theme inline {
+  /* Brand pairing shared with the desktop/web product (PatroMe / cm):
+     Onest owns every UI surface; Nunito Sans owns display headings,
+     the wordmark and course codes. Self-hosted in public/fonts/. */
+  --font-sans: "Onest", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  --font-display: "Nunito Sans", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-field: var(--field);
+  --color-tile: var(--tile);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-blue: var(--blue);
+  --color-blue-press: var(--blue-press);
+  --color-blue-tint: var(--blue-tint);
+  --color-blue-ink: var(--blue-ink);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+}
+
+:root {
+  /* Surfaces */
+  --paper: #fdfdfc;
+  --surface: #ffffff;
+  --surface-2: #f6f7f9;
+  --field: #f2f3f5;
+  --tile: #f6f7f9;
+  --stage: #efefec;
+
+  /* Text */
+  --ink: #15171c;
+  --ink-2: #3f3d38;
+  --muted: #5c584f;
+
+  /* Neutral control fill (secondary buttons, inline actions, icon buttons) */
+  --control-bg: color-mix(in srgb, var(--ink) 7%, var(--tile));
+  --control-bg-hover: color-mix(in srgb, var(--ink) 10%, var(--tile));
+  --control-bg-press: color-mix(in srgb, var(--ink) 14%, var(--tile));
+
+  /* Lines — barely there; spacing does the separating */
+  --line: rgba(21, 23, 28, 0.05);
+  --line-strong: rgba(21, 23, 28, 0.1);
+  --divide: transparent;
+  --card-border: transparent;
+  --list-bg: var(--tile);
+  --list-border: transparent;
+  --list-radius: 20px;
+  --row-x: 14px;
+
+  /* Brand */
+  --blue: #004aad;
+  --blue-press: #003a88;
+  --blue-tint: #e7effa;
+  --blue-ink: #004aad;
+
+  /* Semantic */
+  --danger: #b3261e;
+  --success: #1f7a4d;
+
+  /* Shape — soft, rounded scale shared by every screen */
+  --radius-pill: 999px;
+  --radius-control: 16px;
+  --radius-card: 20px;
+  --radius-hero: 28px;
+  --radius-sheet: 32px;
+
+  /* Elevation */
+  --shadow-sheet: 0 -12px 40px -12px rgba(15, 20, 30, 0.22);
+  --shadow-card: 0 1px 2px rgba(15, 20, 30, 0.05);
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* Safe areas — overridden inside the device frame */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+  /* Brand mark: original blue on light, white silhouette on dark */
+  --logo-filter: none;
+
+  color-scheme: light;
+}
+
+/* Forced dark */
+:root[data-theme="dark"] {
+  --paper: #0e1014;
+  --surface: #171a20;
+  --surface-2: #1d2129;
+  --field: #1d2129;
+  --tile: #171a20;
+  --stage: #07080b;
+
+  --ink: #f3f1ea;
+  --ink-2: #c9c5ba;
+  --muted: #a6a299;
+
+  --line: rgba(243, 241, 234, 0.1);
+  --line-strong: rgba(243, 241, 234, 0.18);
+  --divide: var(--line);
+  --card-border: var(--line);
+  --list-bg: var(--surface);
+  --list-border: var(--line);
+  --list-radius: 20px;
+  --row-x: 14px;
+
+  --blue: #2f6fe0;
+  --blue-press: #2559b8;
+  --blue-tint: #16233a;
+  --blue-ink: #7fb0ff;
+
+  --danger: #ff8a80;
+  --success: #6fd3a0;
+
+  --shadow-sheet: 0 -12px 40px -12px rgba(0, 0, 0, 0.6);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
+
+  --logo-filter: brightness(0) invert(1);
+
+  color-scheme: dark;
+}
+
+/* Dark B — the admin desk's dark palette (slightly softer neutral: muted #96928A,
+   amber warn #E4B36C, 16px panel radius instead of 20px). An alternative to the
+   app's own Dark A; System still resolves to our own light / Dark A. */
+:root[data-theme="dark-b"] {
+  --paper: #0e1014;
+  --surface: #171a20;
+  --surface-2: #1d2129;
+  --field: #1d2129;
+  --tile: #171a20;
+  --stage: #07080b;
+
+  --ink: #f3f1ea;
+  --ink-2: #c9c5ba;
+  --muted: #96928a;
+
+  --line: rgba(243, 241, 234, 0.1);
+  --line-strong: rgba(243, 241, 234, 0.18);
+  --divide: var(--line);
+  --card-border: var(--line);
+  --list-bg: var(--surface);
+  --list-border: var(--line);
+  --list-radius: 16px;
+  --row-x: 14px;
+
+  --blue: #2f6fe0;
+  --blue-press: #2559b8;
+  --blue-tint: #16233a;
+  --blue-ink: #7fb0ff;
+
+  --danger: #ff8a80;
+  --success: #6fd3a0;
+
+  --shadow-sheet: 0 -12px 40px -12px rgba(0, 0, 0, 0.6);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
+
+  --logo-filter: brightness(0) invert(1);
+
+  color-scheme: dark;
+}
+
+/* System dark (our own Dark A), unless the user forced light or Dark B */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark-b"]) {
+    --paper: #0e1014;
+    --surface: #171a20;
+    --surface-2: #1d2129;
+    --field: #1d2129;
+    --tile: #171a20;
+    --stage: #07080b;
+
+    --ink: #f3f1ea;
+    --ink-2: #c9c5ba;
+    --muted: #a6a299;
+
+    --line: rgba(243, 241, 234, 0.1);
+    --line-strong: rgba(243, 241, 234, 0.18);
+    --divide: var(--line);
+    --card-border: var(--line);
+    --list-bg: var(--surface);
+    --list-border: var(--line);
+    --list-radius: 20px;
+    --row-x: 14px;
+
+    --blue: #2f6fe0;
+    --blue-press: #2559b8;
+    --blue-tint: #16233a;
+    --blue-ink: #7fb0ff;
+
+    --danger: #ff8a80;
+    --success: #6fd3a0;
+
+    --shadow-sheet: 0 -12px 40px -12px rgba(0, 0, 0, 0.6);
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
+
+    --logo-filter: brightness(0) invert(1);
+
+    color-scheme: dark;
+  }
+}
+
+/* System dark, forced light must win */
+:root[data-theme="light"] {
+  --paper: #fdfdfc;
+  --surface: #ffffff;
+  --surface-2: #f6f7f9;
+  --field: #f2f3f5;
+  --tile: #f6f7f9;
+  --stage: #efefec;
+
+  --ink: #15171c;
+  --ink-2: #3f3d38;
+  --muted: #5c584f;
+
+  --line: rgba(21, 23, 28, 0.05);
+  --line-strong: rgba(21, 23, 28, 0.1);
+  --divide: transparent;
+  --card-border: transparent;
+  --list-bg: var(--tile);
+  --list-border: transparent;
+  --list-radius: 20px;
+  --row-x: 14px;
+
+  --blue: #004aad;
+  --blue-press: #003a88;
+  --blue-tint: #e7effa;
+  --blue-ink: #004aad;
+
+  --danger: #b3261e;
+  --success: #1f7a4d;
+
+  --shadow-sheet: 0 -12px 40px -12px rgba(15, 20, 30, 0.22);
+  --shadow-card: 0 1px 2px rgba(15, 20, 30, 0.05);
+
+  --logo-filter: none;
+
+  color-scheme: light;
+}

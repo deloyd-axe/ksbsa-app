@@ -1,0 +1,37 @@
+{
+  "expo": {
+    "name": "KSBSA",
+    "slug": "ksbsa-app",
+    "scheme": "ksbsa",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#FDFDFC",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.deloydaxe.ksbsa"
+    },
+    "android": {
+      "package": "com.deloydaxe.ksbsa",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#004AAD"
+      },
+      "edgeToEdgeEnabled": true
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#004AAD"
+        }
+      ],
+      "expo-font"
+    ]
+  }
+}
