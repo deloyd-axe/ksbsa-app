@@ -1481,9 +1481,8 @@ html.exam-blackout-active .exam-sheet-content {
 .auth-slide-title--student {
   position: absolute;
   left: 24px;
-  top: 54%;
-  transform: translateY(-50%);
-  z-index: 3;
+  top: 36%;
+  z-index: 1;
   font-size: clamp(30px, 8.2vw, 35px);
   line-height: 1.15;
   letter-spacing: -0.025em;
