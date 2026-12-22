@@ -1,13 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  BackHandler,
-  Linking,
-  Platform,
-  StatusBar as RNStatusBar,
-  View,
-  useColorScheme,
-} from 'react-native';
+import { ActivityIndicator, BackHandler, Linking, View, useColorScheme } from 'react-native';
 import { WebView as RNWebView, type WebViewMessageEvent, type WebViewProps } from 'react-native-webview';
 import * as WebBrowser from 'expo-web-browser';
 import * as ExpoLinking from 'expo-linking';
@@ -16,6 +8,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SignInView } from '../components/SignInView';
 import { SESSION_KEY, WEB_APP_URL, parseSessionFromUrl, type StoredSession } from '../lib/webapp';
+import { handleBridgeCall } from '../lib/nativeBridge';
 
 type Phase = 'loading' | 'signed-out' | 'app';
 
@@ -149,34 +142,80 @@ export default function AppShell() {
     }
   }, [busy, acceptSession]);
 
+  const replyBridge = useCallback((id: string, ok: boolean, payload: unknown) => {
+    const json = JSON.stringify(payload === undefined ? null : payload);
+    webRef.current?.injectJavaScript(
+      `window.__ksbsaBridgeResolve && window.__ksbsaBridgeResolve(${JSON.stringify(id)},${ok ? 'true' : 'false'},${json});true;`,
+    );
+  }, []);
+
   /**
-   * Seeds the WebView's localStorage before the web app boots: the Google session
-   * plus the device archive (profile, account map, theme) so a returning student
-   * lands on Home, never on onboarding again. Existing web values are never overwritten.
+   * Runs in the WebView before the web app boots:
+   * 1. Seeds localStorage from the device archive (session, profile, profiles, theme) so a
+   *    returning student lands on Home — existing web values are never overwritten.
+   * 2. Pins `--safe-top` / `--safe-bottom` to the real device insets, exactly like the
+   *    preview's phone frame pins `--safe-top: 64px` — the page draws edge-to-edge behind the
+   *    transparent status bar and reserves only the real status bar height (no double gap).
+   * 3. Makes the web's `system` appearance follow the app's night mode: when the page has no
+   *    explicit `data-theme`, it is set to the resolved scheme (WebView `prefers-color-scheme`
+   *    stays light even in dark mode, which caused light pages under a dark shell).
+   * 4. Exposes `window.KSBSAStorage` (Android SAF folder picker + saves + share) and
+   *    `navigator.share`, forwarding calls to the native bridge in `lib/nativeBridge.ts`.
    */
-  const seedScript = useMemo(() => {
+  const bootScript = useMemo(() => {
     if (!session) return '';
     const entries: Record<string, string> = { ...archive, [SESSION_KEY]: JSON.stringify(session) };
-    return `(function(){try{var s=${JSON.stringify(entries)};for(var k in s){if(localStorage.getItem(k)===null)localStorage.setItem(k,s[k]);}}catch(e){}})();true;`;
-  }, [session, archive]);
+    const webTheme = isDark ? 'dark' : 'light';
+    return `(function(){try{
+var s=${JSON.stringify(entries)};
+for(var k in s){if(localStorage.getItem(k)===null)localStorage.setItem(k,s[k]);}
+var root=document.documentElement;
+var applySafe=function(){try{var st=document.getElementById('ksbsa-shell-style');if(!st){st=document.createElement('style');st.id='ksbsa-shell-style';st.textContent=':root{--safe-top:${insets.top}px !important;--safe-bottom:${insets.bottom}px !important;}';if(root){(document.head||root).appendChild(st);}}}catch(e){}};
+if(root){applySafe();}else{document.addEventListener('DOMContentLoaded',applySafe);}
+var syncTheme=function(){try{if(root&&root.getAttribute('data-theme')===null)root.setAttribute('data-theme','${webTheme}');}catch(e){}};
+try{if(root){syncTheme();new MutationObserver(syncTheme).observe(root,{attributes:true,attributeFilter:['data-theme']});}else{document.addEventListener('DOMContentLoaded',syncTheme);}}catch(e){}
+var pending={},seq=0;
+var post=function(m){try{window.ReactNativeWebView.postMessage(JSON.stringify(m));}catch(e){}};
+var call=function(method,args){return new Promise(function(resolve,reject){var id=String(++seq);pending[id]={resolve:resolve,reject:reject};post({type:'ksbsa:bridge',id:id,method:method,args:args||{}});});};
+window.__ksbsaBridgeResolve=function(id,ok,payload){var p=pending[id];if(!p)return;delete pending[id];if(ok){p.resolve(payload);}else{p.reject(new Error(typeof payload==='string'&&payload?payload:'Something went wrong.'));}};
+window.KSBSAStorage={pickDownloadFolder:function(){return call('pickDownloadFolder',{});},saveFile:function(o){return call('saveFile',o);},shareFile:function(o){return call('shareFile',o);},clearDownloadFolder:function(){return call('clearDownloadFolder',{});}};
+try{if(typeof navigator.share!=='function'){Object.defineProperty(navigator,'share',{configurable:true,value:function(d){return call('share',d||{});}});}}catch(e){}
+}catch(e){}})();true;`;
+  }, [session, archive, insets.top, insets.bottom, isDark]);
 
-  const onWebMessage = useCallback(async (event: WebViewMessageEvent) => {
-    try {
-      const data = JSON.parse(event.nativeEvent.data) as { type?: string; session?: StoredSession };
-      if (data.type === 'ksbsa:signed-out') {
-        await AsyncStorage.removeItem(SESSION_KEY).catch(() => {});
-        setSession(null);
-        setPhase('signed-out');
-      } else if (data.type === 'ksbsa:session' && data.session && typeof data.session.sub === 'string') {
-        setSession(data.session);
-        await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(data.session)).catch(() => {});
-      } else if (data.type === 'ksbsa:back-root') {
-        BackHandler.exitApp();
+  const onWebMessage = useCallback(
+    async (event: WebViewMessageEvent) => {
+      try {
+        const data = JSON.parse(event.nativeEvent.data) as {
+          type?: string;
+          session?: StoredSession;
+          id?: string;
+          method?: string;
+          args?: Record<string, unknown>;
+        };
+        if (data.type === 'ksbsa:signed-out') {
+          await AsyncStorage.removeItem(SESSION_KEY).catch(() => {});
+          setSession(null);
+          setPhase('signed-out');
+        } else if (data.type === 'ksbsa:session' && data.session && typeof data.session.sub === 'string') {
+          setSession(data.session);
+          await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(data.session)).catch(() => {});
+        } else if (data.type === 'ksbsa:back-root') {
+          BackHandler.exitApp();
+        } else if (data.type === 'ksbsa:bridge' && typeof data.id === 'string' && typeof data.method === 'string') {
+          try {
+            const result = await handleBridgeCall(data.method, data.args ?? {});
+            replyBridge(data.id, true, result);
+          } catch (err) {
+            replyBridge(data.id, false, err instanceof Error ? err.message : String(err));
+          }
+        }
+      } catch {
+        // ignore non-JSON messages
       }
-    } catch {
-      // ignore non-JSON messages
-    }
-  }, []);
+    },
+    [replyBridge],
+  );
 
   // Android hardware back: walk the SPA history first, exit at the root.
   useEffect(() => {
@@ -217,10 +256,8 @@ export default function AppShell() {
     );
   }
 
-  const topInset = Platform.OS === 'android' ? Math.max(insets.top, RNStatusBar.currentHeight ?? 0) : insets.top;
-
   return (
-    <View style={{ flex: 1, backgroundColor: bg, paddingTop: topInset, paddingBottom: insets.bottom }}>
+    <View style={{ flex: 1, backgroundColor: bg }}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <WebView
         key={`${session?.sub ?? 'guest'}:${session?.signedInAt ?? 0}`}
@@ -233,7 +270,7 @@ export default function AppShell() {
         setSupportMultipleWindows={false}
         allowsBackForwardNavigationGestures
         overScrollMode="never"
-        injectedJavaScriptBeforeContentLoaded={seedScript}
+        injectedJavaScriptBeforeContentLoaded={bootScript}
         onMessage={(event) => void onWebMessage(event)}
         onContentProcessDidTerminate={() => webRef.current?.reload()}
         onShouldStartLoadWithRequest={(request: { url: string }) => {

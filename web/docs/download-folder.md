@@ -182,3 +182,25 @@ The UI reads `getNativeBridge()` and switches the Choose / Change / Use browser 
 - The bridge carries files as base64 (`saveFile({ name, mimeType, base64 })`). That is fine for single course files; for very large ZIP archives a later iteration can add a streaming or URL-based native download method.
 - Android SAF tree permissions and iOS security-scoped bookmarks both survive app restarts; if the user deletes or moves the chosen folder, writes fail and the app falls back to the browser download.
 - The web implementation re-requests `readwrite` permission on the stored handle when needed, so a page reload after permission reset prompts again inside the next download click.
+
+## WebView shell bridge (the shipped native app)
+
+The Expo shell in `apps/consumer/native` injects this before the page boots:
+
+- `window.KSBSAStorage = { pickDownloadFolder(), saveFile({name,mimeType,base64}), shareFile({...}), clearDownloadFolder() }`
+  backed by `lib/nativeBridge.ts`:
+  - `pickDownloadFolder` → Android SAF `StorageAccessFramework.requestDirectoryPermissionsAsync()`;
+    the tree URI is kept in AsyncStorage (`ksbsa-mobile:download-folder-uri`) and the folder name
+    (`KSBSA`, `Downloads`, …) goes back to the page (also saved in `ksbsa-mobile:download-folder`).
+  - `saveFile` → `StorageAccessFramework.createFileAsync(uri, name, mimeType)` then
+    `writeAsStringAsync(fileUri, base64, { encoding: Base64 })`.
+  - `shareFile` → writes the blob to the cache dir and opens the OS share sheet (`expo-sharing`);
+    used by the ZIP fallback when no folder is chosen (a blob anchor cannot download in a WebView).
+  - `clearDownloadFolder` → forgets the URI (the page clears the name).
+- `navigator.share` is defined over the same bridge (RN `Share.share`) so the FileSheet Share button appears.
+
+Without a chosen folder: single files use the normal anchor → `react-native-webview`'s Android
+DownloadListener → `DownloadManager` into the device Downloads folder; the UI label reads
+"Device downloads" and the hint says "Choose a folder to keep your files and ZIP archives together."
+
+The page never needs to know whether the picker is the browser's File System Access API or SAF.

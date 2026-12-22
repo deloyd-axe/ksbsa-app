@@ -34,6 +34,8 @@ interface DirectoryPickerWindow extends Window {
 export interface NativeStorageBridge {
   pickDownloadFolder(): Promise<{ name: string } | null>;
   saveFile(options: { name: string; mimeType: string; base64: string }): Promise<void>;
+  /** Optional: hand a blob to the OS share/save sheet when no folder is set (native shells). */
+  shareFile?(options: { name: string; mimeType: string; base64: string }): Promise<void>;
   clearDownloadFolder?(): Promise<void>;
 }
 
@@ -64,6 +66,11 @@ export function supportsFolderPicker(): boolean {
 
 export function canChooseFolder(): boolean {
   return Boolean(getNativeBridge()) || supportsFolderPicker();
+}
+
+/** True when running inside the native app shell (WebView bridge present). */
+export function hasNativeBridge(): boolean {
+  return Boolean(getNativeBridge());
 }
 
 export function detectPlatform(): StoragePlatform {
@@ -262,6 +269,27 @@ export async function writeBlobToFolder(
     const writable = await fileHandle.createWritable();
     await writable.write(blob);
     await writable.close();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Blob fallback for native shells with no download folder configured: send the
+ * bytes to the OS share/save sheet instead of a blob anchor (which WebViews
+ * cannot download). Returns false when no bridge or no shareFile is present.
+ */
+export async function shareBlobNatively(blob: Blob, filename: string): Promise<boolean> {
+  const native = getNativeBridge();
+  if (!native?.shareFile) return false;
+  try {
+    const base64 = await blobToBase64(blob);
+    await native.shareFile({
+      name: filename,
+      mimeType: blob.type || 'application/octet-stream',
+      base64,
+    });
     return true;
   } catch {
     return false;

@@ -1,5 +1,5 @@
 import { zipSync, type Zippable } from 'fflate';
-import { ensureWritableFolder, writeBlobToFolder } from './downloadFolder';
+import { ensureWritableFolder, shareBlobNatively, writeBlobToFolder } from './downloadFolder';
 import type { ResourceItem } from './types';
 
 export interface BulkProgress {
@@ -102,7 +102,7 @@ export async function downloadResourcesAsZip(
 
   if (folder && (await writeBlobToFolder(folder, blob, finalZipName))) {
     savedToFolder = folder.name;
-  } else {
+  } else if (!(await shareBlobNatively(blob, finalZipName))) {
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;

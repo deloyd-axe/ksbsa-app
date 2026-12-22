@@ -4,6 +4,7 @@ import {
   clearDownloadFolder,
   detectPlatform,
   getSavedFolderName,
+  hasNativeBridge,
   pickDownloadFolder,
 } from '../lib/downloadFolder';
 import { useTheme, type ThemeMode } from '../lib/theme';
@@ -38,6 +39,7 @@ export function ProfileSettings() {
   const [note, setNote] = useState('');
 
   const pickerAvailable = canChooseFolder();
+  const nativeShell = hasNativeBridge();
 
   const handleChoose = async () => {
     setNote('');
@@ -60,9 +62,11 @@ export function ProfileSettings() {
 
   const folderHint = folderName
     ? 'Files and ZIP archives are saved to this folder.'
-    : pickerAvailable
-      ? 'Files and ZIP archives go to your browser downloads unless you choose a folder.'
-      : platformNote();
+    : nativeShell
+      ? 'Choose a folder to keep your files and ZIP archives together.'
+      : pickerAvailable
+        ? 'Files and ZIP archives go to your browser downloads unless you choose a folder.'
+        : platformNote();
 
   return (
     <section>
@@ -91,7 +95,7 @@ export function ProfileSettings() {
           <div className="min-w-0 flex-1">
             <p className="text-[15px] font-semibold tracking-[-0.005em] text-ink">Download folder</p>
             <p className="mt-0.5 text-[13px] text-muted">
-              {folderName ?? (pickerAvailable ? 'Browser default' : 'Device downloads')}
+              {folderName ?? (nativeShell ? 'Device downloads' : pickerAvailable ? 'Browser default' : 'Device downloads')}
             </p>
           </div>
           {pickerAvailable && (

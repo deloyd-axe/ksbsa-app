@@ -35,3 +35,28 @@ Rules: write a key **only if `localStorage.getItem(k) === null`** (never overwri
 - Push to `main` of `deloyd-axe/ksbsa-app` → `Deploy web to GitHub Pages` + `Android release APK` (tag `android-v<run>`, asset `ksbsa-app-android-v1.0.0.apk`, ~15–20 min).
 - **The APK always shows the live Pages site** → a web deploy must be live for a new APK's UI to be current. Updating only the shell without the web fix keeps the old UI.
 - `react-native-webview` 14 typings collapse to `never` under RN 0.88 (`tsc` "No overload matches"); the shell casts `RNWebView` to a minimal `ComponentType<WebViewProps & { ref }>` — keep the cast. `expo-status-bar` v58 has no `translucent` / `backgroundColor` props.
+
+## Safe area, theme and bridge (2.7.0)
+
+**Never pad the WebView in React Native.** With edge-to-edge the WebView already starts at y=0 and its page reports `env(safe-area-inset-top)` for the cutout even when pushed down — RN padding doubles the gap (seen as a ~40dp band above the logo on device). The shell stays full-bleed and the boot script pins the CSS vars:
+
+```
+:root{--safe-top: <insets.top>px !important; --safe-bottom: <insets.bottom>px !important;}
+```
+(append a `<style id="ksbsa-shell-style">` to `document.head || document.documentElement`; `!important` is required because tokens.css loads after the injection).
+
+**Theme.** WebView `prefers-color-scheme` remains light even when the app is dark (app.json already has `userInterfaceStyle: automatic` + `edgeToEdgeEnabled: true`). The boot script runs `syncTheme()` at start and on a `MutationObserver` of `html[data-theme]`: if the attribute is absent (web mode `system`) set it to the RN `useColorScheme()` value (`'dark'`/`'light'`). Explicit `data-theme="light|dark|dark-b"` is left alone. StatusBar style = `isDark ? 'light' : 'dark'`; RN root bg = `#FDFDFC` / `#0E1014`.
+
+**API.** Production web + APK call `https://ksbsamaterials.vercel.app` (`VITE_API_BASE` in the web workflow; dev keeps the Vite proxy). Public API + `/coursematerial/*` must answer with `Access-Control-Allow-Origin: *` — the portal's `vercel.json` headers do this at the edge (auto-deployed from the `ksbsa-resource-portal` repo) and `worker/index.ts` carries the same headers (`PUBLIC_CORS_HEADERS`, `withPublicCors`) for a future worker deploy.
+
+**`window.KSBSAStorage` bridge** (page → `ksbsa:bridge` message → `lib/nativeBridge.ts` → `__ksbsaBridgeResolve(id, ok, payload)`):
+
+| method | native implementation |
+| --- | --- |
+| `pickDownloadFolder` | SAF `StorageAccessFramework.requestDirectoryPermissionsAsync()`; URI in AsyncStorage `ksbsa-mobile:download-folder-uri`; returns `{ name: last tree segment }` |
+| `saveFile {name,mimeType,base64}` | `createFileAsync(uri, name, mimeType)` + `writeAsStringAsync(fileUri, base64, {encoding: Base64})` (expo-file-system/legacy) |
+| `shareFile {name,mimeType,base64}` | write to `cacheDirectory`, `Sharing.shareAsync` (ZIP fallback with no folder — blob anchors cannot download in a WebView) |
+| `clearDownloadFolder` | remove the URI key |
+| `navigator.share` | `Share.share({ title, message: text + url })` — makes FileSheet's Share button visible |
+
+`react-native-webview` Android already provides `<input type=file>` (photo picker) and `setDownloadListener` → DownloadManager for plain https downloads. Do not remove the `KSBSAStorage` injection: without it `canChooseFolder()` is false and the Download folder row has no Choose button.

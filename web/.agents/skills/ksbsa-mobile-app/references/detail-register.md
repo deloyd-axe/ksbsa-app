@@ -189,3 +189,11 @@ This register exists because the six theme examples (icon colourisation, clean c
 - Deep-link return: `ksbsa://auth?session=<encoded JSON>`; web→native messages `ksbsa:session` / `ksbsa:signed-out` / `ksbsa:back-root`.
 - Seed keys (only when localStorage null): `ksbsa-mobile:session|profile|profiles|theme`; WebView key `sub:signedInAt`.
 - StudentLevel values: `level-100`, `level-200`, `level-300`. Theme is a plain string.
+
+## Phone-app audit (2.7.0)
+- API base in production: `VITE_API_BASE=https://ksbsamaterials.vercel.app` (dev = Vite proxy).
+- Public API + `/coursematerial/*`: `Access-Control-Allow-Origin: *` (vercel.json + worker).
+- WebView full-bleed; never RN-pad it; boot script injects `--safe-top`/`--safe-bottom` `!important`.
+- System theme in WebView = RN scheme via `data-theme` observer on `html` when attr absent.
+- `window.KSBSAStorage` = SAF pick/save/share/clear; `navigator.share` via RN Share.
+- Native folder label: `Device downloads`; hint: `Choose a folder to keep your files and ZIP archives together.`

@@ -31,6 +31,7 @@ jobs:
         working-directory: web
         env:
           VITE_BASE: /ksbsa-app/
+          VITE_API_BASE: https://ksbsamaterials.vercel.app
           VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
         run: |
           npm ci --no-audit --no-fund
