@@ -29,6 +29,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Gradle plugin registry mirror
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          printf '%s\n' \
+            'beforeSettings { settings ->' \
+            '  settings.pluginManagement.repositories {' \
+            "    maven { url = uri('https://maven.aliyun.com/repository/gradle-plugin') }" \
+            '  }' \
+            '}' > "$HOME/.gradle/init.d/plugin-mirror.gradle"
       - name: Install dependencies
         run: npm ci --legacy-peer-deps --no-audit --no-fund
       - name: Prebuild Android project
