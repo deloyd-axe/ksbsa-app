@@ -4,6 +4,7 @@ import { AppShell } from './components/AppShell';
 import { HomeIndicator, StatusBar, framedOffsets } from './components/DeviceStage';
 import { RequireAuth } from './components/RequireAuth';
 import { DownloadProvider } from './components/DownloadManager';
+import { InstallAppPrompt } from './components/InstallAppPrompt';
 import { ToastProvider } from './components/Toast';
 import { AuthProvider } from './lib/authContext';
 import { useFramed } from './lib/framed';
@@ -68,6 +69,7 @@ export function App() {
         <DownloadProvider>
           <AuthProvider>
           <QuizCaptureGuard />
+          <InstallAppPrompt />
           <div className="app-root" style={framed ? framedOffsets : undefined}>
             {framed && <StatusBar />}
 

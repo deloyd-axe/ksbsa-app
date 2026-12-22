@@ -104,7 +104,7 @@ export function AuthStage({ variant = 'full' }: AuthStageProps) {
                   <Spark className="auth-spark--a" />
                   <Spark className="auth-spark--b" />
                   <h2 className="auth-slide-title auth-slide-title--student">
-                    All your course material in one place!
+                    ACCESS ALL YOUR COURSE MATERIALS IN ONE PLACE
                   </h2>
                   <img
                     className="auth-student"

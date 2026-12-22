@@ -59,7 +59,7 @@ function BackToQuizzes({ label = 'Back to quizzes' }: { label?: string }) {
 
 export function QuizPage() {
   const { slug } = useParams<{ slug: string }>();
-  const { profile, updateProfile } = useAuth();
+  const { session: authSession, profile, updateProfile } = useAuth();
   const showToast = useToast();
   const course = useMemo(() => getCourseBySlug(slug), [slug]);
   const display = useMemo(() => (course ? quizDisplay(course) : null), [course]);
@@ -389,7 +389,11 @@ export function QuizPage() {
         }
         const created = createExamSession(
           course,
-          { fullName: trimmedName, indexNumber: normalizedIndex },
+          {
+            fullName: trimmedName,
+            indexNumber: normalizedIndex,
+            email: authSession?.email?.trim().toLowerCase() || undefined,
+          },
           courseConfig.durationMinutes,
           priorAttempts + 1,
         );

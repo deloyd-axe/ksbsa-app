@@ -3,7 +3,7 @@
    images/fonts revalidate in the background. API and Supabase calls are never
    intercepted, so live data is always current. */
 
-const VERSION = 'ksbsa-shell-v1';
+const VERSION = 'ksbsa-shell-v2';
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const SCOPE = new URL(self.registration.scope).pathname;

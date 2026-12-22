@@ -42,7 +42,7 @@ interface CourseGroup {
 export function ResultsPage() {
   useStableTitle('Results — Quizzes — KSBSA');
 
-  const { profile } = useAuth();
+  const { session: authSession, profile } = useAuth();
   const showToast = useToast();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SubmissionRecord[] | null>(null);
@@ -53,17 +53,19 @@ export function ResultsPage() {
   const [downloadingRef, setDownloadingRef] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!profile) return;
+    if (!profile && !authSession) return;
     let active = true;
-    void fetchMySubmissions({ indexNumber: profile.indexNumber, fullName: profile.fullName }).then(
-      (records) => {
-        if (active) setLocalRecords(records);
-      },
-    );
+    void fetchMySubmissions({
+      indexNumber: profile?.indexNumber ?? '',
+      fullName: profile?.fullName ?? authSession?.name ?? '',
+      email: authSession?.email,
+    }).then((records) => {
+      if (active) setLocalRecords(records);
+    });
     return () => {
       active = false;
     };
-  }, [profile]);
+  }, [profile, authSession]);
 
   const handleSearch = async (event: FormEvent) => {
     event.preventDefault();

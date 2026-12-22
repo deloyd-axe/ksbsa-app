@@ -285,12 +285,13 @@ export async function fetchAllSubmissions(): Promise<SubmissionRecord[]> {
 export interface StudentIdentity {
   indexNumber: string;
   fullName: string;
+  email?: string;
 }
 
 /**
  * "My results": everything submitted on this device plus every server record
- * that belongs to this student's profile identity (reference number when set,
- * otherwise exact full name with no reference) — never the whole cohort.
+ * that belongs to this student's profile identity (reference number or Google
+ * account email when set, otherwise exact full name with no reference) — never the whole cohort.
  */
 export async function fetchMySubmissions(
   identity: StudentIdentity | null | undefined,
@@ -298,25 +299,30 @@ export async function fetchMySubmissions(
   const local = readLocalSubmissions();
   const normIndex = (identity?.indexNumber ?? '').trim().toUpperCase();
   const normName = (identity?.fullName ?? '').trim().toLowerCase();
+  const normEmail = (identity?.email ?? '').trim().toLowerCase();
 
   const byRef = new Map<string, SubmissionRecord>();
   for (const item of local) {
     if (item?.submissionRef) byRef.set(item.submissionRef, item);
   }
 
-  if (isSupabaseConfigured() && (normIndex || normName)) {
+  if (isSupabaseConfigured() && (normIndex || normName || normEmail)) {
     try {
       const remote = await supabaseFetchSubmissionsFor({
         indexNumber: normIndex,
         fullName: identity?.fullName ?? '',
+        email: normEmail || undefined,
       });
       if (remote) {
         for (const item of remote) {
           const itemIndex = item.student.indexNumber.trim().toUpperCase();
           const itemName = item.student.fullName.trim().toLowerCase();
-          const mine = normIndex
-            ? itemIndex === normIndex
-            : itemIndex === '' && itemName === normName;
+          const itemEmail = (item.student.email ?? '').trim().toLowerCase();
+          const mine =
+            (normEmail && itemEmail === normEmail) ||
+            (normIndex
+              ? itemIndex === normIndex
+              : itemIndex === '' && itemName === normName);
           if (mine && !byRef.has(item.submissionRef)) byRef.set(item.submissionRef, item);
         }
       }

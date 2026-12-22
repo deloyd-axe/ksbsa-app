@@ -27,6 +27,7 @@ interface SupabaseSubmissionRow {
   course_title: string;
   student_name: string;
   index_number: string;
+  student_email?: string | null;
   attempt_number: number;
   started_at: string;
   submitted_at: string;
@@ -55,6 +56,7 @@ function rowToSubmission(row: SupabaseSubmissionRow): SubmissionRecord {
     student: {
       fullName: row.student_name,
       indexNumber: row.index_number,
+      email: row.student_email ?? undefined,
     },
     attemptNumber: row.attempt_number,
     startedAt: Date.parse(row.started_at),
@@ -77,6 +79,7 @@ export async function supabaseInsertSubmission(record: SubmissionRecord): Promis
     course_title: record.courseTitle,
     student_name: record.student.fullName,
     index_number: record.student.indexNumber,
+    student_email: record.student.email?.trim().toLowerCase() || null,
     attempt_number: record.attemptNumber ?? 1,
     started_at: new Date(record.startedAt).toISOString(),
     submitted_at: new Date(record.submittedAt).toISOString(),
@@ -111,20 +114,26 @@ export async function supabaseFetchSubmissions(): Promise<SubmissionRecord[] | n
   return Array.isArray(rows) ? rows.map(rowToSubmission) : null;
 }
 
-/** Only this student's submissions: by reference number when set, else exact full name with no reference. */
+/** Only this student's submissions: matched by reference number, Google email, or exact full name with no reference. */
 export async function supabaseFetchSubmissionsFor(identity: {
   indexNumber: string;
   fullName: string;
+  email?: string;
 }): Promise<SubmissionRecord[] | null> {
   if (!isSupabaseConfigured()) return null;
   const index = identity.indexNumber.trim().toUpperCase();
   const name = identity.fullName.trim();
-  if (!index && !name) return [];
+  const email = (identity.email ?? '').trim().toLowerCase();
+  if (!index && !name && !email) return [];
   const params = new URLSearchParams();
   params.set('select', '*');
   params.set('order', 'submitted_at.desc');
   params.set('limit', '500');
-  if (index) {
+  if (index && email) {
+    params.set('or', `(index_number.ilike.${index},student_email.eq.${email})`);
+  } else if (email) {
+    params.set('student_email', `eq.${email}`);
+  } else if (index) {
     params.set('index_number', `ilike.${index}`);
   } else {
     params.set('index_number', 'eq.');

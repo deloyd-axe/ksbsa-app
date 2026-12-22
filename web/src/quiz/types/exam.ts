@@ -43,6 +43,7 @@ export type SessionStatus = 'active' | 'submitted' | 'expired';
 export interface StudentInfo {
   fullName: string;
   indexNumber: string;
+  email?: string;
 }
 
 export interface ExamSession {
