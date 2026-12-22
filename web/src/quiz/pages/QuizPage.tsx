@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../../lib/authContext';
 import {
   Check,
+  Download,
   Lock,
   RotateCcw,
   TimerOff,
@@ -10,6 +11,7 @@ import {
 import { ICON_SIZE, ICON_STROKE } from '../../lib/icons';
 import { Sheet } from '../../components/Sheet';
 import { TopBar } from '../../components/TopBar';
+import { useToast } from '../../components/Toast';
 import { useStableTitle } from '../../components/DeviceStage';
 import { AnswerReview } from '../components/AnswerReview';
 import { ExamWorkspace } from '../components/ExamWorkspace';
@@ -58,6 +60,7 @@ function BackToQuizzes({ label = 'Back to quizzes' }: { label?: string }) {
 export function QuizPage() {
   const { slug } = useParams<{ slug: string }>();
   const { profile, updateProfile } = useAuth();
+  const showToast = useToast();
   const course = useMemo(() => getCourseBySlug(slug), [slug]);
   const display = useMemo(() => (course ? quizDisplay(course) : null), [course]);
 
@@ -79,6 +82,7 @@ export function QuizPage() {
   const [attemptLimitError, setAttemptLimitError] = useState('');
 
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [syncingSubmission, setSyncingSubmission] = useState(false);
   const [retryingSync, setRetryingSync] = useState(false);
 
@@ -574,27 +578,68 @@ export function QuizPage() {
           }
         : gradeAnswers(course.questions, session.answers);
 
-    const stats: { label: string; value: string; wide?: boolean }[] = [
+    const pct = Math.max(0, Math.min(100, grade.percentage));
+    const bandBg =
+      pct >= 70 ? 'bg-[#edf9f0]' : pct >= 50 ? 'bg-[#ecf2fc]' : 'bg-[#fdf0ef]';
+    const bandText =
+      pct >= 70 ? 'text-[#1f7a4d]' : pct >= 50 ? 'text-[#004aad]' : 'text-[#b3261e]';
+    const bandBar =
+      pct >= 70 ? 'bg-[#1f7a4d]' : pct >= 50 ? 'bg-blue' : 'bg-[#b3261e]';
+    const bandLabel =
+      pct >= 70 ? 'Distinction band' : pct >= 50 ? 'Pass band' : 'Review advised';
+
+    const stats: { label: string; value: string; wide?: boolean; accent?: boolean }[] = [
       { label: 'Name', value: session.student.fullName },
       { label: 'Reference', value: session.student.indexNumber || '—' },
-      { label: 'Answered', value: `${answeredCount} / ${grade.totalQuestions}` },
+      { label: 'Answered', value: `${answeredCount} of ${grade.totalQuestions}` },
       {
         label: 'Time taken',
         value: session.submittedAt
           ? formatDurationUsed(session.startedAt, session.submittedAt)
           : '—',
       },
-      { label: 'Receipt ID', value: session.submissionRef ?? '—', wide: true },
+      { label: 'Receipt ID', value: session.submissionRef ?? '—', wide: true, accent: true },
     ];
+
+    const handleDownloadPdf = async () => {
+      if (downloadingPdf) return;
+      setDownloadingPdf(true);
+      try {
+        const { downloadResultReceiptPdf } = await import('../lib/receiptPdf');
+        const outcome = await downloadResultReceiptPdf({
+          submissionRef: session.submissionRef ?? course.slug,
+          courseTitle: course.title,
+          studentName: session.student.fullName,
+          indexNumber: session.student.indexNumber,
+          attemptNumber,
+          maxAttempts: unlimited ? undefined : courseConfig.maxAttempts,
+          answeredCount,
+          totalQuestions: grade.totalQuestions,
+          durationUsedLabel: session.submittedAt
+            ? formatDurationUsed(session.startedAt, session.submittedAt)
+            : '—',
+          submittedAt: session.submittedAt ?? Date.now(),
+          scoreVisible,
+          score: grade.score,
+          percentage: grade.percentage,
+        });
+        if (outcome === 'saved') showToast('Result slip saved as PDF');
+        else if (outcome === 'browser') showToast('Downloading result slip…');
+      } catch {
+        showToast('Could not generate PDF. Try again.');
+      } finally {
+        setDownloadingPdf(false);
+      }
+    };
 
     return (
       <div className="page">
         <TopBar title="Result" backTo="/quizzes" />
 
         <div className="page-scroll page-enter">
-          <div className="px-5 pb-6">
-            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1.5">
-              <span className="font-display text-[13px] leading-none font-extrabold tracking-[0.01em] text-blue-ink">
+          <div className="px-5 pb-8">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center rounded-full bg-blue-tint px-2.5 py-1 font-display text-[12px] leading-none font-extrabold tracking-[0.01em] text-blue-ink">
                 {display.code}
               </span>
               <span className="meta">
@@ -604,26 +649,55 @@ export function QuizPage() {
               </span>
             </div>
 
-            <h1 className="mt-3 font-display text-[24px] leading-[1.16] font-bold tracking-[-0.025em] text-ink">
+            <h1 className="mt-3 font-display text-[24px] leading-[1.16] font-extrabold tracking-[-0.025em] text-ink">
               {display.title}
             </h1>
 
+            {/* Focal Score Card matching web & PDF */}
             {scoreVisible ? (
-              <div className="mt-5 flex items-end justify-between gap-4">
-                <p className="font-display text-[56px] leading-[0.95] font-black tracking-[-0.045em] text-ink tabular-nums">
-                  {grade.score}
-                  <span className="text-[22px] font-bold tracking-[-0.02em] text-muted">
-                    {' '}/ {grade.totalQuestions}
-                  </span>
-                </p>
-                <p className="pb-1 font-display text-[22px] leading-none font-extrabold tracking-[-0.02em] text-blue-ink tabular-nums">
-                  {grade.percentage}%
-                </p>
+              <div className={`mt-5 rounded-[22px] p-5 ${bandBg}`}>
+                <div className="flex items-end justify-between gap-3">
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-[0.07em] text-[#5c584f]">
+                      Final score
+                    </p>
+                    <p className="mt-1 font-display text-[48px] leading-[0.95] font-black tracking-[-0.045em] text-[#15171c] tabular-nums">
+                      {grade.score}
+                      <span className="text-[20px] font-bold tracking-[-0.02em] text-[#5c584f]">
+                        {' '}/ {grade.totalQuestions}
+                      </span>
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className={`font-display text-[26px] leading-none font-extrabold tabular-nums ${bandText}`}>
+                      {pct}%
+                    </p>
+                    <p className={`mt-1 text-[10.5px] font-bold uppercase tracking-[0.05em] ${bandText}`}>
+                      {bandLabel}
+                    </p>
+                  </div>
+                </div>
+                <div
+                  role="progressbar"
+                  aria-label="Score percentage"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={pct}
+                  className="mt-4 h-2 w-full overflow-hidden rounded-full bg-white"
+                >
+                  <div
+                    className={`h-full rounded-full ${bandBar}`}
+                    style={{ width: `${pct > 0 ? Math.max(4, pct) : 0}%` }}
+                  />
+                </div>
               </div>
             ) : (
-              <p className="mt-5 text-[14px] leading-relaxed text-[#8a5408]">
-                Submission recorded. Your score will appear in Results once it is released.
-              </p>
+              <div className="mt-5 rounded-[22px] bg-tile p-5">
+                <p className="text-[15px] font-bold text-ink">Submission recorded</p>
+                <p className="mt-1 text-[13px] leading-relaxed text-muted">
+                  Your score will appear in Results once it is released.
+                </p>
+              </div>
             )}
 
             {session.syncStatus === 'pending' && !syncingSubmission && isSupabaseConfigured() && (
@@ -640,13 +714,19 @@ export function QuizPage() {
               </div>
             )}
 
-            <dl className="mt-7 grid grid-cols-2 gap-x-6 gap-y-4">
+            {/* Zero-divider Rounded Metadata Tiles */}
+            <dl className="mt-4 grid grid-cols-2 gap-2.5">
               {stats.map((stat) => (
-                <div key={stat.label} className={stat.wide ? 'col-span-2' : undefined}>
-                  <dt className="text-[13px] font-medium text-muted">{stat.label}</dt>
+                <div
+                  key={stat.label}
+                  className={`rounded-[18px] bg-tile px-3.5 py-3 ${stat.wide ? 'col-span-2' : ''}`}
+                >
+                  <dt className="text-[11px] font-bold uppercase tracking-[0.05em] text-muted">
+                    {stat.label}
+                  </dt>
                   <dd
-                    className={`mt-1 text-[14px] font-semibold break-words text-ink tabular-nums ${
-                      stat.label === 'Receipt ID' ? 'text-blue-ink' : ''
+                    className={`mt-1 truncate text-[14px] font-bold tabular-nums ${
+                      stat.accent ? 'text-blue-ink' : 'text-ink'
                     }`}
                   >
                     {stat.value}
@@ -656,14 +736,24 @@ export function QuizPage() {
             </dl>
 
             {!isSupabaseConfigured() && (
-              <p className="mt-4 text-[13px] text-muted">Saved on this device.</p>
+              <p className="mt-3 text-[12px] text-muted">Saved on this device.</p>
             )}
 
-            <div className="mt-6 space-y-2.5">
+            <div className="mt-5 space-y-2.5">
+              <button
+                type="button"
+                className="btn btn-primary btn-block"
+                disabled={downloadingPdf}
+                onClick={() => void handleDownloadPdf()}
+              >
+                <Download size={ICON_SIZE} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                <span>{downloadingPdf ? 'Preparing PDF…' : 'Download PDF slip'}</span>
+              </button>
+
               {scoreVisible && (
                 <button
                   type="button"
-                  className="btn btn-primary btn-block"
+                  className="btn btn-secondary btn-block"
                   onClick={() => setReviewOpen(true)}
                 >
                   Review answers
@@ -685,8 +775,8 @@ export function QuizPage() {
                 </button>
               )}
 
-              <Link to="/quizzes/results" className="btn btn-secondary btn-block">
-                Results
+              <Link to="/quizzes/results" className="btn btn-ghost btn-block">
+                All results
               </Link>
             </div>
           </div>
