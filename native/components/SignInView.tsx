@@ -16,6 +16,8 @@ const SLIDE_MS = 4800;
 const SLIDES = 3;
 const BLUE = '#004AAD';
 const DISC = '#0B3E8C';
+/** Everything below is authored at the preview's 393-px design width, then scaled to the phone. */
+const DESIGN_W = 393;
 
 const LOGO_WHITE = require('../assets/images/ksb-logo-horizontal-white.png');
 const PORTRAIT = require('../assets/images/vp-portrait.png');
@@ -107,23 +109,32 @@ interface SignInViewProps {
   busy: boolean;
   error: string;
   onGoogle: () => void;
-  onContact: () => void;
+  onWhatsApp: () => void;
+  onEmail: () => void;
 }
 
 /**
- * Native sign-in gate — a faithful RN port of the web deck so the app opens
- * with the same three editorial slides (swipeable + auto-advancing) that sit
- * on the preview. Tapping Google opens the live web sign-in in the system
- * auth tab (no deck there) and the session comes back on `ksbsa://auth`.
+ * Native sign-in gate — the same three editorial slides the preview shows,
+ * authored in the preview's 393-px design space and scaled uniformly to the
+ * phone's width so the deck keeps its exact composition on every device.
+ * Swipeable (paging ScrollView) and auto-advancing; Google runs in the system
+ * auth tab and the session returns on `ksbsa://auth`.
  */
-export function SignInView({ busy, error, onGoogle, onContact }: SignInViewProps) {
+export function SignInView({ busy, error, onGoogle, onWhatsApp, onEmail }: SignInViewProps) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const { width: windowW } = useWindowDimensions();
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [slide, setSlide] = useState(0);
-  const [stage, setStage] = useState({ w: windowW, h: 0 });
+  const [stage, setStage] = useState({ w: DESIGN_W, h: 0 });
+  const [root, setRoot] = useState({ w: windowW, h: 0 });
   const [mode, setMode] = useState<'signup' | 'signin'>('signup');
+
+  const scale = root.w > 0 ? root.w / DESIGN_W : 1;
+  const designH = root.h > 0 ? root.h / scale : 0;
+  // Device insets in design pixels (the page itself is scaled, so 1 design px = scale dp).
+  const safeTop = insets.top / scale;
+  const safeBottom = insets.bottom / scale;
 
   useEffect(() => {
     if (stage.h <= 0) return;
@@ -138,6 +149,11 @@ export function SignInView({ busy, error, onGoogle, onContact }: SignInViewProps
   const goTo = (index: number) => {
     scrollRef.current?.scrollTo({ x: index * stage.w, animated: true });
     setSlide(index);
+  };
+
+  const onRootLayout = (event: LayoutChangeEvent) => {
+    const { width, height } = event.nativeEvent.layout;
+    if (width > 0 && height > 0 && (width !== root.w || height !== root.h)) setRoot({ w: width, h: height });
   };
 
   const onStageLayout = (event: LayoutChangeEvent) => {
@@ -158,12 +174,12 @@ export function SignInView({ busy, error, onGoogle, onContact }: SignInViewProps
   const logo = (extra?: object) => (
     <Image
       source={LOGO_WHITE}
-      style={{ position: 'absolute', left: 24, top: insets.top + 14, height: 22, width: logoW, zIndex: 3, ...extra }}
+      style={{ position: 'absolute', left: 24, top: safeTop + 14, height: 22, width: logoW, zIndex: 3, ...extra }}
       resizeMode="contain"
     />
   );
 
-  return (
+  const content = (
     <View style={{ flex: 1, backgroundColor: BLUE }}>
       <View style={{ flex: 1, minHeight: 372, overflow: 'hidden', backgroundColor: BLUE }} onLayout={onStageLayout}>
         {H > 0 && SW > 0 ? (
@@ -184,7 +200,7 @@ export function SignInView({ busy, error, onGoogle, onContact }: SignInViewProps
               <Text
                 style={{
                   position: 'absolute',
-                  top: insets.top + 36,
+                  top: safeTop + 36,
                   left: 0,
                   right: 0,
                   zIndex: 2,
@@ -220,7 +236,7 @@ export function SignInView({ busy, error, onGoogle, onContact }: SignInViewProps
               <Text
                 style={{
                   position: 'absolute',
-                  top: insets.top + 108,
+                  top: safeTop + 108,
                   left: 24,
                   right: 24,
                   zIndex: 1,
@@ -251,7 +267,7 @@ export function SignInView({ busy, error, onGoogle, onContact }: SignInViewProps
               <Spark size={18} style={{ right: 26, top: 76 }} />
               <Spark size={14} style={{ right: 56, bottom: 162, opacity: 0.9 }} />
               {logo()}
-              <View style={{ position: 'absolute', top: insets.top + 108, left: 24, right: 24, zIndex: 2, alignItems: 'flex-end' }}>
+              <View style={{ position: 'absolute', top: safeTop + 108, left: 24, right: 24, zIndex: 2, alignItems: 'flex-end' }}>
                 <Text
                   style={{
                     fontFamily: FONT.heavy,
@@ -385,7 +401,7 @@ export function SignInView({ busy, error, onGoogle, onContact }: SignInViewProps
           marginTop: -24,
           paddingHorizontal: 24,
           paddingTop: 24,
-          paddingBottom: 18 + insets.bottom,
+          paddingBottom: 18 + safeBottom,
           backgroundColor: c.surface,
           borderTopLeftRadius: 32,
           borderTopRightRadius: 32,
@@ -440,13 +456,37 @@ export function SignInView({ busy, error, onGoogle, onContact }: SignInViewProps
           </Pressable>
         </View>
 
-        <View style={{ borderTopWidth: 1, borderTopColor: c.line, marginTop: 12, paddingTop: 9, flexDirection: 'row', justifyContent: 'center', alignItems: 'center' }}>
-          <Text style={{ fontFamily: FONT.body, fontSize: 14, color: c.muted }}>Need help? </Text>
-          <Pressable onPress={onContact} hitSlop={8}>
-            <Text style={{ fontFamily: FONT.bold, fontSize: 14, color: c.blueInk }}>Contact</Text>
+        <View style={{ borderTopWidth: 1, borderTopColor: c.line, marginTop: 12, paddingTop: 9, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 }}>
+          <Text style={{ fontFamily: FONT.body, fontSize: 14, color: c.muted }}>Need help?</Text>
+          <Pressable onPress={onWhatsApp} hitSlop={8}>
+            <Text style={{ fontFamily: FONT.bold, fontSize: 14, color: c.blueInk }}>WhatsApp</Text>
+          </Pressable>
+          <Text style={{ fontFamily: FONT.body, fontSize: 14, color: c.muted }}>·</Text>
+          <Pressable onPress={onEmail} hitSlop={8}>
+            <Text style={{ fontFamily: FONT.bold, fontSize: 14, color: c.blueInk }}>Email</Text>
           </Pressable>
         </View>
       </View>
+    </View>
+  );
+
+  return (
+    <View style={{ flex: 1, backgroundColor: BLUE }} onLayout={onRootLayout}>
+      {designH > 0 ? (
+        <View
+          style={{
+            position: 'absolute',
+            left: 0,
+            top: 0,
+            width: DESIGN_W,
+            height: designH,
+            transform: [{ scale }],
+            transformOrigin: 'left top',
+          }}
+        >
+          {content}
+        </View>
+      ) : null}
     </View>
   );
 }

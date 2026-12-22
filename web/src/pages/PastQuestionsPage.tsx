@@ -5,7 +5,6 @@ import { ICON_SIZE, ICON_STROKE } from '../lib/icons';
 import { fetchResources } from '../lib/api';
 import { downloadResourcesAsZip, type BulkProgress } from '../lib/bulkDownload';
 import { LEVELS, CONTACT_INFO, SEMESTERS } from '../lib/constants';
-import { downloadFile } from '../lib/download';
 import type { AcademicLevel, ResourceItem, SemesterCode } from '../lib/types';
 import { EmptyState } from '../components/EmptyState';
 import { FileRow } from '../components/FileRow';
@@ -93,11 +92,6 @@ export function PastQuestionsPage() {
       else next.add(id);
       return next;
     });
-  };
-
-  const handleDownload = async (item: ResourceItem) => {
-    const outcome = await downloadFile(item.downloadUrl, item.downloadFilename);
-    toast(outcome.method === 'folder' ? `Saved to ${outcome.folderName}` : 'Download started');
   };
 
   const handleBulkZip = async () => {
@@ -266,7 +260,6 @@ export function PastQuestionsPage() {
                     selectionMode={selectionMode}
                     selected={selectedIds.has(item.id)}
                     onOpen={setActiveFile}
-                    onDownload={handleDownload}
                     onToggleSelect={toggleSelect}
                   />
                 ))}

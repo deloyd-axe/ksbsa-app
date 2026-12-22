@@ -1,5 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, Linking, View, useColorScheme } from 'react-native';
+import {
+  ActivityIndicator,
+  BackHandler,
+  Linking,
+  View,
+  useColorScheme,
+  useWindowDimensions,
+} from 'react-native';
 import { WebView as RNWebView, type WebViewMessageEvent, type WebViewProps } from 'react-native-webview';
 import * as WebBrowser from 'expo-web-browser';
 import * as ExpoLinking from 'expo-linking';
@@ -11,6 +18,7 @@ import { SESSION_KEY, WEB_APP_URL, parseSessionFromUrl, type StoredSession } fro
 import { handleBridgeCall } from '../lib/nativeBridge';
 
 type Phase = 'loading' | 'signed-out' | 'app';
+type Scheme = 'light' | 'dark';
 
 interface WebViewHandle {
   injectJavaScript: (script: string) => void;
@@ -23,12 +31,16 @@ const WebView = RNWebView as unknown as React.ComponentType<
   WebViewProps & { ref?: React.Ref<WebViewHandle>; key?: string }
 >;
 
+/** The preview's design width — the page lays out at 393 CSS px and scales to the phone. */
+const DESIGN_WIDTH = 393;
+
 const ARCHIVE_KEYS = ['ksbsa-mobile:profile', 'ksbsa-mobile:profiles', 'ksbsa-mobile:theme'] as const;
 
 const LIGHT_BG = '#FDFDFC';
 const DARK_BG = '#0E1014';
 const BLUE = '#004AAD';
-const CONTACT = 'mailto:ksbsa.vp@gmail.com';
+const WHATSAPP_URL = 'https://wa.me/233509343214';
+const EMAIL_URL = 'mailto:garailabs@gmail.com';
 
 /** Pulls the device archive written by the previous native build (profile, accounts, theme). */
 async function loadArchive(activeSub: string): Promise<Record<string, string>> {
@@ -64,6 +76,8 @@ export default function AppShell() {
   const insets = useSafeAreaInsets();
   const scheme = useColorScheme();
   const isDark = scheme === 'dark';
+  const webScheme: Scheme = isDark ? 'dark' : 'light';
+  const { width: windowWidth } = useWindowDimensions();
   const webRef = useRef<WebViewHandle>(null);
 
   const [phase, setPhase] = useState<Phase>('loading');
@@ -71,6 +85,13 @@ export default function AppShell() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [archive, setArchive] = useState<Record<string, string>>({});
+  /** Theme resolved by the web app (System / Light / Dark A / Dark B) — drives the status bar. */
+  const [appTheme, setAppTheme] = useState<Scheme>(webScheme);
+
+  // Keep the status bar in step with the system scheme until the page reports its own.
+  useEffect(() => {
+    setAppTheme(webScheme);
+  }, [webScheme]);
 
   const acceptSession = useCallback(async (next: StoredSession) => {
     setBusy(false);
@@ -153,27 +174,27 @@ export default function AppShell() {
    * Runs in the WebView before the web app boots:
    * 1. Seeds localStorage from the device archive (session, profile, profiles, theme) so a
    *    returning student lands on Home — existing web values are never overwritten.
-   * 2. Pins `--safe-top` / `--safe-bottom` to the real device insets, exactly like the
-   *    preview's phone frame pins `--safe-top: 64px` — the page draws edge-to-edge behind the
-   *    transparent status bar and reserves only the real status bar height (no double gap).
-   * 3. Makes the web's `system` appearance follow the app's night mode: when the page has no
-   *    explicit `data-theme`, it is set to the resolved scheme (WebView `prefers-color-scheme`
-   *    stays light even in dark mode, which caused light pages under a dark shell).
+   * 2. Tells the page which way the device scheme is (`window.__ksbsaShell.scheme`) — the
+   *    WebView's own prefers-color-scheme is unreliable, so "System" follows this value.
+   * 3. Pins `--safe-top` / `--safe-bottom` in the page's **design pixels** (the page lays out
+   *    at 393 CSS px and the phone scales it, so device dp insets are multiplied by 393/width).
+   *    The page draws edge-to-edge behind the transparent status bar — no RN padding.
    * 4. Exposes `window.KSBSAStorage` (Android SAF folder picker + saves + share) and
    *    `navigator.share`, forwarding calls to the native bridge in `lib/nativeBridge.ts`.
    */
   const bootScript = useMemo(() => {
     if (!session) return '';
     const entries: Record<string, string> = { ...archive, [SESSION_KEY]: JSON.stringify(session) };
-    const webTheme = isDark ? 'dark' : 'light';
+    const scale = DESIGN_WIDTH / (windowWidth || DESIGN_WIDTH);
+    const safeTopDesign = (insets.top * scale).toFixed(2);
+    const safeBottomDesign = (insets.bottom * scale).toFixed(2);
     return `(function(){try{
 var s=${JSON.stringify(entries)};
 for(var k in s){if(localStorage.getItem(k)===null)localStorage.setItem(k,s[k]);}
+window.__ksbsaShell=window.__ksbsaShell||{};window.__ksbsaShell.scheme=${JSON.stringify(webScheme)};
 var root=document.documentElement;
-var applySafe=function(){try{var st=document.getElementById('ksbsa-shell-style');if(!st){st=document.createElement('style');st.id='ksbsa-shell-style';st.textContent=':root{--safe-top:${insets.top}px !important;--safe-bottom:${insets.bottom}px !important;}';if(root){(document.head||root).appendChild(st);}}}catch(e){}};
+var applySafe=function(){try{var st=document.getElementById('ksbsa-shell-style');if(!st){st=document.createElement('style');st.id='ksbsa-shell-style';st.textContent=':root{--safe-top:${safeTopDesign}px !important;--safe-bottom:${safeBottomDesign}px !important;}';if(root){(document.head||root).appendChild(st);}}}catch(e){}};
 if(root){applySafe();}else{document.addEventListener('DOMContentLoaded',applySafe);}
-var syncTheme=function(){try{if(root&&root.getAttribute('data-theme')===null)root.setAttribute('data-theme','${webTheme}');}catch(e){}};
-try{if(root){syncTheme();new MutationObserver(syncTheme).observe(root,{attributes:true,attributeFilter:['data-theme']});}else{document.addEventListener('DOMContentLoaded',syncTheme);}}catch(e){}
 var pending={},seq=0;
 var post=function(m){try{window.ReactNativeWebView.postMessage(JSON.stringify(m));}catch(e){}};
 var call=function(method,args){return new Promise(function(resolve,reject){var id=String(++seq);pending[id]={resolve:resolve,reject:reject};post({type:'ksbsa:bridge',id:id,method:method,args:args||{}});});};
@@ -181,7 +202,15 @@ window.__ksbsaBridgeResolve=function(id,ok,payload){var p=pending[id];if(!p)retu
 window.KSBSAStorage={pickDownloadFolder:function(){return call('pickDownloadFolder',{});},saveFile:function(o){return call('saveFile',o);},shareFile:function(o){return call('shareFile',o);},clearDownloadFolder:function(){return call('clearDownloadFolder',{});}};
 try{if(typeof navigator.share!=='function'){Object.defineProperty(navigator,'share',{configurable:true,value:function(d){return call('share',d||{});}});}}catch(e){}
 }catch(e){}})();true;`;
-  }, [session, archive, insets.top, insets.bottom, isDark]);
+  }, [session, archive, insets.top, insets.bottom, windowWidth, webScheme]);
+
+  // Push live device-scheme changes into the open page ("System" appearance follows the phone).
+  useEffect(() => {
+    if (phase !== 'app') return;
+    webRef.current?.injectJavaScript(
+      `(function(){try{window.__ksbsaShell=window.__ksbsaShell||{};window.__ksbsaShell.scheme=${JSON.stringify(webScheme)};window.dispatchEvent(new CustomEvent('ksbsa-scheme',{detail:{scheme:${JSON.stringify(webScheme)}}}));}catch(e){}})();true;`,
+    );
+  }, [webScheme, phase]);
 
   const onWebMessage = useCallback(
     async (event: WebViewMessageEvent) => {
@@ -192,6 +221,9 @@ try{if(typeof navigator.share!=='function'){Object.defineProperty(navigator,'sha
           id?: string;
           method?: string;
           args?: Record<string, unknown>;
+          resolved?: string;
+          profile?: unknown;
+          profiles?: unknown;
         };
         if (data.type === 'ksbsa:signed-out') {
           await AsyncStorage.removeItem(SESSION_KEY).catch(() => {});
@@ -200,6 +232,15 @@ try{if(typeof navigator.share!=='function'){Object.defineProperty(navigator,'sha
         } else if (data.type === 'ksbsa:session' && data.session && typeof data.session.sub === 'string') {
           setSession(data.session);
           await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(data.session)).catch(() => {});
+        } else if (data.type === 'ksbsa:profiles') {
+          // Mirror the web profile archive into AsyncStorage so clearing WebView data
+          // never forces a returning student through onboarding again.
+          const writes: [string, string][] = [];
+          if (data.profile) writes.push(['ksbsa-mobile:profile', JSON.stringify(data.profile)]);
+          if (data.profiles) writes.push(['ksbsa-mobile:profiles', JSON.stringify(data.profiles)]);
+          if (writes.length > 0) await AsyncStorage.multiSet(writes).catch(() => {});
+        } else if (data.type === 'ksbsa:theme') {
+          if (data.resolved === 'light' || data.resolved === 'dark') setAppTheme(data.resolved);
         } else if (data.type === 'ksbsa:back-root') {
           BackHandler.exitApp();
         } else if (data.type === 'ksbsa:bridge' && typeof data.id === 'string' && typeof data.method === 'string') {
@@ -229,7 +270,8 @@ try{if(typeof navigator.share!=='function'){Object.defineProperty(navigator,'sha
     return () => subscription.remove();
   }, [phase]);
 
-  const bg = isDark ? DARK_BG : LIGHT_BG;
+  const bg = appTheme === 'dark' ? DARK_BG : LIGHT_BG;
+  const statusBarStyle: 'light' | 'dark' = appTheme === 'dark' ? 'light' : 'dark';
 
   if (phase === 'loading') {
     return (
@@ -248,8 +290,11 @@ try{if(typeof navigator.share!=='function'){Object.defineProperty(navigator,'sha
           busy={busy}
           error={error}
           onGoogle={() => void signIn()}
-          onContact={() => {
-            Linking.openURL(CONTACT).catch(() => {});
+          onWhatsApp={() => {
+            Linking.openURL(WHATSAPP_URL).catch(() => {});
+          }}
+          onEmail={() => {
+            Linking.openURL(EMAIL_URL).catch(() => {});
           }}
         />
       </View>
@@ -258,7 +303,8 @@ try{if(typeof navigator.share!=='function'){Object.defineProperty(navigator,'sha
 
   return (
     <View style={{ flex: 1, backgroundColor: bg }}>
-      <StatusBar style={isDark ? 'light' : 'dark'} />
+      {/* The status bar follows the theme the app is actually showing (not just the system's). */}
+      <StatusBar style={statusBarStyle} />
       <WebView
         key={`${session?.sub ?? 'guest'}:${session?.signedInAt ?? 0}`}
         ref={webRef}
@@ -267,6 +313,8 @@ try{if(typeof navigator.share!=='function'){Object.defineProperty(navigator,'sha
         javaScriptEnabled
         domStorageEnabled
         sharedCookiesEnabled
+        /* Android: honours the page's 393px design viewport and scales it to the phone width. */
+        scalesPageToFit
         setSupportMultipleWindows={false}
         allowsBackForwardNavigationGestures
         overScrollMode="never"
@@ -297,7 +345,7 @@ try{if(typeof navigator.share!=='function'){Object.defineProperty(navigator,'sha
         startInLoadingState
         renderLoading={() => (
           <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
-            <ActivityIndicator color={isDark ? '#7FB0FF' : BLUE} />
+            <ActivityIndicator color={appTheme === 'dark' ? '#7FB0FF' : BLUE} />
           </View>
         )}
         style={{ flex: 1, backgroundColor: bg }}

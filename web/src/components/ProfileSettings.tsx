@@ -111,7 +111,7 @@ export function ProfileSettings() {
         </div>
       </div>
 
-      {folderName && (
+      {folderName && !nativeShell && (
         <button
           type="button"
           onClick={() => void handleReset()}

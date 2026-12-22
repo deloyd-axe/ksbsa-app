@@ -16,6 +16,7 @@ import {
   type GoogleIdentity,
   type StoredSession,
 } from './auth';
+import { notifyNative } from './nativeShell';
 import {
   readLegacyProfile,
   readProfile,
@@ -46,13 +47,6 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 const AUTH_KEYS = ['ksbsa-mobile:session', 'ksbsa-mobile:profile', 'ksbsa-mobile:profiles'];
-
-/** Tell the native WebView shell (if embedded) that the session changed. */
-function notifyNative(message: Record<string, unknown>): void {
-  const bridge = (window as unknown as { ReactNativeWebView?: { postMessage: (data: string) => void } })
-    .ReactNativeWebView;
-  if (typeof bridge?.postMessage === 'function') bridge.postMessage(JSON.stringify(message));
-}
 
 function normalizeRef(value: string | undefined): string {
   return (value ?? '').trim().toUpperCase();

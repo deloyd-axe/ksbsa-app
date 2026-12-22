@@ -1,10 +1,11 @@
-import { useCallback, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Copy, Download, Share2 } from 'lucide-react';
 import { ICON_SIZE, ICON_STROKE } from '../lib/icons';
-import { absoluteUrl, copyText, downloadFile } from '../lib/download';
+import { absoluteUrl, copyText } from '../lib/download';
 import { categoryLabel, formatBytes, formatDate } from '../lib/format';
 import type { ResourceItem } from '../lib/types';
 import { FileTypeIcon } from './FileTypeIcon';
+import { useDownloads } from './DownloadManager';
 import { Sheet } from './Sheet';
 import { useToast } from './Toast';
 
@@ -15,19 +16,12 @@ interface FileSheetProps {
 
 export function FileSheet({ item, onClose }: FileSheetProps) {
   const toast = useToast();
+  const downloads = useDownloads();
   const lastItem = useRef<ResourceItem | null>(null);
   if (item) lastItem.current = item;
   const current = item ?? lastItem.current;
   const [sharing, setSharing] = useState(false);
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
-
-  const handleDownload = useCallback(
-    async (file: ResourceItem) => {
-      const outcome = await downloadFile(file.downloadUrl, file.downloadFilename);
-      toast(outcome.method === 'folder' ? `Saved to ${outcome.folderName}` : 'Download started');
-    },
-    [toast],
-  );
 
   const handleCopy = async (file: ResourceItem) => {
     const url = absoluteUrl(file.downloadUrl);
@@ -53,6 +47,16 @@ export function FileSheet({ item, onClose }: FileSheetProps) {
 
   if (!current) return null;
 
+  const download = downloads.stateFor(current.id);
+  const downloadLabel =
+    download?.status === 'active'
+      ? `Downloading ${Math.round(download.progress * 100)}%`
+      : download?.status === 'done'
+        ? 'Saved'
+        : download?.status === 'error'
+          ? 'Try again'
+          : 'Download';
+
   const facts: { label: string; value: string }[] = [
     { label: 'Category', value: categoryLabel(current.category) },
     { label: 'File type', value: current.extension.toUpperCase() },
@@ -77,10 +81,11 @@ export function FileSheet({ item, onClose }: FileSheetProps) {
           <button
             type="button"
             className="btn btn-primary flex-1"
-            onClick={() => handleDownload(current)}
+            onClick={() => downloads.start(current)}
+            aria-busy={download?.status === 'active'}
           >
             <Download size={ICON_SIZE} strokeWidth={ICON_STROKE} aria-hidden="true" />
-            <span>Download</span>
+            <span>{downloadLabel}</span>
           </button>
           {canShare && (
             <button

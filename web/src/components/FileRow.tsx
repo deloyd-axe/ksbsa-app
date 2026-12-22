@@ -1,7 +1,8 @@
-import { Check, Download } from 'lucide-react';
+import { AlertCircle, Check, Download } from 'lucide-react';
 import { ICON_SIZE, ICON_STROKE } from '../lib/icons';
 import { categoryLabel, formatBytes } from '../lib/format';
 import type { ResourceItem } from '../lib/types';
+import { useDownloads } from './DownloadManager';
 import { FileTypeIcon } from './FileTypeIcon';
 
 interface FileRowProps {
@@ -10,8 +11,37 @@ interface FileRowProps {
   selectionMode?: boolean;
   selected?: boolean;
   onOpen: (item: ResourceItem) => void;
-  onDownload: (item: ResourceItem) => void;
   onToggleSelect?: (id: string) => void;
+}
+
+/** Ring that fills with the real download fraction (spins while bytes are starting). */
+function DownloadRing({ value }: { value: number }) {
+  const radius = 8;
+  const circumference = 2 * Math.PI * radius;
+  const indeterminate = value <= 0;
+  return (
+    <svg
+      width={ICON_SIZE}
+      height={ICON_SIZE}
+      viewBox="0 0 20 20"
+      aria-hidden="true"
+      className={`dl-ring${indeterminate ? ' dl-ring--spin' : ''}`}
+    >
+      <circle cx="10" cy="10" r={radius} fill="none" stroke="currentColor" strokeOpacity="0.2" strokeWidth="2.2" />
+      <circle
+        cx="10"
+        cy="10"
+        r={radius}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeDasharray={circumference}
+        strokeDashoffset={circumference * (1 - (indeterminate ? 0.28 : Math.max(0.04, value)))}
+        transform="rotate(-90 10 10)"
+      />
+    </svg>
+  );
 }
 
 export function FileRow({
@@ -20,9 +50,11 @@ export function FileRow({
   selectionMode = false,
   selected = false,
   onOpen,
-  onDownload,
   onToggleSelect,
 }: FileRowProps) {
+  const { stateFor, start } = useDownloads();
+  const download = stateFor(item.id);
+
   const metaParts = [
     showCourse && item.courseCode ? item.courseCode : '',
     item.academicYear || '',
@@ -34,6 +66,13 @@ export function FileRow({
     if (selectionMode) onToggleSelect?.(item.id);
     else onOpen(item);
   };
+
+  const downloadLabel =
+    download?.status === 'active'
+      ? `Downloading ${item.title}`
+      : download?.status === 'done'
+        ? `Saved ${item.title}`
+        : `Download ${item.title}`;
 
   return (
     <div
@@ -73,14 +112,24 @@ export function FileRow({
       {!selectionMode && (
         <button
           type="button"
-          className="file-dl"
-          aria-label={`Download ${item.title}`}
+          className={`file-dl${download?.status === 'done' ? ' file-dl--done' : ''}${download?.status === 'error' ? ' file-dl--error' : ''}`}
+          aria-label={downloadLabel}
+          aria-busy={download?.status === 'active'}
           onClick={(event) => {
+            event.preventDefault();
             event.stopPropagation();
-            onDownload(item);
+            start(item);
           }}
         >
-          <Download size={ICON_SIZE} strokeWidth={ICON_STROKE} aria-hidden="true" />
+          {download?.status === 'active' ? (
+            <DownloadRing value={download.progress} />
+          ) : download?.status === 'done' ? (
+            <Check size={ICON_SIZE} strokeWidth={ICON_STROKE} aria-hidden="true" />
+          ) : download?.status === 'error' ? (
+            <AlertCircle size={ICON_SIZE} strokeWidth={ICON_STROKE} aria-hidden="true" />
+          ) : (
+            <Download size={ICON_SIZE} strokeWidth={ICON_STROKE} aria-hidden="true" />
+          )}
         </button>
       )}
     </div>

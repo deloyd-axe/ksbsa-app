@@ -2,10 +2,27 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <!-- The app is designed at the preview's exact 393px phone width. Phones lay out at
+         393 CSS px and scale uniformly to fit their screen, so every page keeps the
+         preview's proportions, line breaks and spacing on any device — nothing crops. -->
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+      content="width=393, viewport-fit=cover, interactive-widget=resizes-content"
     />
+    <script>
+      // Paint the right theme before first frame (no light flash in dark mode).
+      (function () {
+        try {
+          var mode = localStorage.getItem('ksbsa-mobile:theme');
+          var shell = window.__ksbsaShell && window.__ksbsaShell.scheme;
+          var system = shell === 'dark' || shell === 'light'
+            ? shell
+            : window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          var theme = mode === 'light' || mode === 'dark' || mode === 'dark-b' ? mode : system;
+          document.documentElement.setAttribute('data-theme', theme);
+        } catch (e) {}
+      })();
+    </script>
     <meta name="theme-color" content="#F4F1EA" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0E1014" media="(prefers-color-scheme: dark)" />
     <meta name="apple-mobile-web-app-capable" content="yes" />

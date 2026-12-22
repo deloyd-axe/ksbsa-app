@@ -5,7 +5,6 @@ import { ICON_SIZE, ICON_STROKE } from '../lib/icons';
 import { fetchResources } from '../lib/api';
 import { downloadResourcesAsZip, type BulkProgress } from '../lib/bulkDownload';
 import { CATEGORY_FILTERS, LEVELS } from '../lib/constants';
-import { downloadFile } from '../lib/download';
 import { levelLabel, semesterLabel } from '../lib/format';
 import type { ResourceItem } from '../lib/types';
 import { EmptyState } from '../components/EmptyState';
@@ -134,11 +133,6 @@ export function LibraryPage() {
       else next.add(id);
       return next;
     });
-  };
-
-  const handleDownload = async (item: ResourceItem) => {
-    const outcome = await downloadFile(item.downloadUrl, item.downloadFilename);
-    toast(outcome.method === 'folder' ? `Saved to ${outcome.folderName}` : 'Download started');
   };
 
   const handleBulkZip = async () => {
@@ -317,7 +311,6 @@ export function LibraryPage() {
                   selectionMode={selectionMode}
                   selected={selectedIds.has(item.id)}
                   onOpen={setActiveFile}
-                  onDownload={handleDownload}
                   onToggleSelect={toggleSelect}
                 />
               ))}

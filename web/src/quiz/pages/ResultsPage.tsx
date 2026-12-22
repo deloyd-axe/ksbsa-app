@@ -7,8 +7,9 @@ import { TopBar } from '../../components/TopBar';
 import { useStableTitle } from '../../components/DeviceStage';
 import { AnswerReview } from '../components/AnswerReview';
 import { getCourseBySlug } from '../data/courses';
+import { useAuth } from '../../lib/authContext';
 import {
-  fetchAllSubmissions,
+  fetchMySubmissions,
   formatDurationSeconds,
   lookupSubmissions,
 } from '../lib/examSession';
@@ -95,6 +96,7 @@ function ResultRow({
 export function ResultsPage() {
   useStableTitle('Results — Quizzes — KSBSA');
 
+  const { profile } = useAuth();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SubmissionRecord[] | null>(null);
   const [searched, setSearched] = useState(false);
@@ -103,14 +105,17 @@ export function ResultsPage() {
   const [reviewRecord, setReviewRecord] = useState<SubmissionRecord | null>(null);
 
   useEffect(() => {
+    if (!profile) return;
     let active = true;
-    void fetchAllSubmissions().then((records) => {
-      if (active) setLocalRecords(records);
-    });
+    void fetchMySubmissions({ indexNumber: profile.indexNumber, fullName: profile.fullName }).then(
+      (records) => {
+        if (active) setLocalRecords(records);
+      },
+    );
     return () => {
       active = false;
     };
-  }, []);
+  }, [profile]);
 
   const handleSearch = async (event: FormEvent) => {
     event.preventDefault();
@@ -187,7 +192,7 @@ export function ResultsPage() {
           <div className="mt-6">
             <div className="mb-2.5 flex items-baseline justify-between px-1">
               <h2 className="section-title">
-                {searched ? 'Search results' : 'On this device'}
+                {searched ? 'Search results' : 'My results'}
               </h2>
               {!searching && shownRecords.length > 0 && (
                 <span className="meta">
@@ -209,8 +214,12 @@ export function ResultsPage() {
             ) : shownRecords.length === 0 ? (
               <EmptyState
                 icon={FileSearch}
-                title={searched ? 'No matching attempts' : 'No attempts on this device yet'}
-                hint={searched ? 'Try your receipt ID or check the spelling.' : undefined}
+                title={searched ? 'No matching attempts' : 'No attempts yet'}
+                hint={
+                  searched
+                    ? 'Try your receipt ID or check the spelling.'
+                    : 'Finish a quiz and your score shows up here.'
+                }
               />
             ) : (
               <div className="sheet-card divide-line">

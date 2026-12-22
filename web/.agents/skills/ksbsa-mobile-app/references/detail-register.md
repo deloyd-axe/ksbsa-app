@@ -197,3 +197,15 @@ This register exists because the six theme examples (icon colourisation, clean c
 - System theme in WebView = RN scheme via `data-theme` observer on `html` when attr absent.
 - `window.KSBSAStorage` = SAF pick/save/share/clear; `navigator.share` via RN Share.
 - Native folder label: `Device downloads`; hint: `Choose a folder to keep your files and ZIP archives together.`
+
+## Phone polish (2.8.0)
+- Viewport meta `width=393`; phones scale the whole page; shell `scalesPageToFit`.
+- `--safe-top/-bottom` injected in design px = `insets × 393 / windowWidth`.
+- Theme: `window.__ksbsaShell.scheme` + `ksbsa-scheme` event → page sets `data-theme`; page posts `ksbsa:theme {resolved}` → shell status bar style = resolved.
+- Contacts (all platforms): WhatsApp `0509343214` → `https://wa.me/233509343214`; email `garailabs@gmail.com`.
+- Download tray: `.download-tray` fixed, 14px sides, bottom `safe + 14px` (non-tab) / `safe + 78px` (tab pages), panel radius 20, progress bar 4px `--blue`, done auto-hide 4.2 s, error 8 s; row ring 20px (`dl-ring`, spin when progress 0); double-tap guard via in-flight map + active set.
+- First native download opens SAF folder picker; cancel → nothing happens (no fallback download). Folder reset link hidden in the native shell (Change only).
+- My results: `fetchMySubmissions` = device records + remote matched by upper-cased reference (`ilike`) else exact name with empty reference; headings `My results` / `Search results`; empty copy `No attempts yet` / `Finish a quiz and your score shows up here.`
+- `api.ts` localStorage fallback keys: `ksbsa-cache:courses`, `ksbsa-cache:resources`.
+- Service worker cache `ksbsa-shell-v1-{static,pages}`; assets under `/assets/` cache-first, `/images|fonts|device/` SWR.
+- `.tab-item:focus-visible { outline: none }`.

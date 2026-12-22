@@ -4,14 +4,12 @@ import { ChevronLeft, ChevronRight, CircleAlert, Search, X } from 'lucide-react'
 import { ICON_SIZE, ICON_STROKE } from '../lib/icons';
 import { fetchCourses, fetchResources } from '../lib/api';
 import { LEVELS } from '../lib/constants';
-import { downloadFile } from '../lib/download';
 import type { Course, ResourceItem } from '../lib/types';
 import { CourseRow } from '../components/CourseRow';
 import { EmptyState } from '../components/EmptyState';
 import { FileRow } from '../components/FileRow';
 import { FileSheet } from '../components/FileSheet';
 import { useStableTitle } from '../components/DeviceStage';
-import { useToast } from '../components/Toast';
 
 const RECENT_KEY = 'ksbsa-mobile:recent-searches';
 
@@ -29,7 +27,6 @@ function readRecent(): string[] {
 export function SearchPage() {
   useStableTitle('Search — KSBSA');
   const navigate = useNavigate();
-  const toast = useToast();
   const [searchParams] = useSearchParams();
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -109,11 +106,6 @@ export function SearchPage() {
         item.originalFilename.toLowerCase().includes(trimmed),
     );
   }, [resources, trimmed]);
-
-  const handleDownload = async (item: ResourceItem) => {
-    const outcome = await downloadFile(item.downloadUrl, item.downloadFilename);
-    toast(outcome.method === 'folder' ? `Saved to ${outcome.folderName}` : 'Download started');
-  };
 
   const totalResults = courseMatches.length + fileMatches.length;
 
@@ -292,7 +284,6 @@ export function SearchPage() {
                           remember(query);
                           setActiveFile(file);
                         }}
-                        onDownload={handleDownload}
                       />
                     ))}
                   </div>

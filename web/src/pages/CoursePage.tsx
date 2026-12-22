@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ChevronRight, CircleAlert, Download, Loader2, Share2, User } from 'lucide-react';
 import { ICON_SIZE, ICON_STROKE } from '../lib/icons';
 import { fetchCourseDetail } from '../lib/api';
 import { downloadResourcesAsZip, type BulkProgress } from '../lib/bulkDownload';
 import { MATERIAL_CATEGORIES } from '../lib/constants';
-import { copyText, downloadFile } from '../lib/download';
+import { copyText } from '../lib/download';
 import { levelLabel, pluralize, semesterLabel } from '../lib/format';
 import type { Course, LecturerProfile, ResourceItem } from '../lib/types';
 import { EmptyState } from '../components/EmptyState';
@@ -65,14 +65,6 @@ export function CoursePage() {
 
   useStableTitle(
     detail ? `${detail.course.code ? `${detail.course.code} · ` : ''}${detail.course.title} — KSBSA` : 'Course — KSBSA',
-  );
-
-  const handleDownload = useCallback(
-    async (item: ResourceItem) => {
-      const outcome = await downloadFile(item.downloadUrl, item.downloadFilename);
-      toast(outcome.method === 'folder' ? `Saved to ${outcome.folderName}` : 'Download started');
-    },
-    [toast],
   );
 
   const handleBulkZip = async () => {
@@ -238,7 +230,6 @@ export function CoursePage() {
                           key={item.id}
                           item={item}
                           onOpen={setActiveFile}
-                          onDownload={handleDownload}
                         />
                       ))}
                     </div>
@@ -264,7 +255,6 @@ export function CoursePage() {
                         key={item.id}
                         item={item}
                         onOpen={setActiveFile}
-                        onDownload={handleDownload}
                       />
                     ))}
                   </div>

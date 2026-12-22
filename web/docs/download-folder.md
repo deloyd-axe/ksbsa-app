@@ -204,3 +204,14 @@ DownloadListener → `DownloadManager` into the device Downloads folder; the UI 
 "Device downloads" and the hint says "Choose a folder to keep your files and ZIP archives together."
 
 The page never needs to know whether the picker is the browser's File System Access API or SAF.
+
+
+## First-download flow + progress (2.8.0)
+
+- `downloadFile()` on the native shell asks for a folder on the first download (`pickDownloadFolder`),
+  writes there in later downloads, dedupes in-flight URLs (repeat taps join the same download) and
+  streams the response for progress (`Content-Length` is CORS-exposed by the API).
+- `src/components/DownloadManager.tsx` (`DownloadProvider`, `useDownloads()`, `DownloadTray`) owns the UI:
+  tray above the tab bar on tab pages, progress bar/indeterminate, “Saved to …” confirmation, error card;
+  `FileRow` shows a ring spinner / check / error in the download button; `FileSheet` shows live %.
+- Bulk ZIP asks for a folder once on native too; if dismissed it falls back to `shareBlobNatively`.

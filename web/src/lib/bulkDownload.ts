@@ -1,5 +1,11 @@
 import { zipSync, type Zippable } from 'fflate';
-import { ensureWritableFolder, shareBlobNatively, writeBlobToFolder } from './downloadFolder';
+import {
+  ensureWritableFolder,
+  getNativeBridge,
+  pickDownloadFolder,
+  shareBlobNatively,
+  writeBlobToFolder,
+} from './downloadFolder';
 import type { ResourceItem } from './types';
 
 export interface BulkProgress {
@@ -41,8 +47,17 @@ export async function downloadResourcesAsZip(
   if (items.length === 0) return { failedCount: 0, savedToFolder: null };
 
   // Resolve the configured folder before the long fetch loop so any permission
-  // prompt happens inside the click's user gesture.
-  const folder = await ensureWritableFolder();
+  // prompt happens inside the click's user gesture. Native shell with no folder
+  // yet: ask once (SAF); if that is dismissed the ZIP goes to the share sheet.
+  let folder = await ensureWritableFolder();
+  if (!folder && getNativeBridge()) {
+    try {
+      const picked = await pickDownloadFolder();
+      if (picked) folder = await ensureWritableFolder();
+    } catch {
+      // Fall through to the share-sheet path below.
+    }
+  }
 
   const totalBytes = items.reduce((sum, item) => sum + item.sizeBytes, 0);
   let loadedBytes = 0;

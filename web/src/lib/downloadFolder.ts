@@ -45,12 +45,13 @@ export type ReadyFolder =
 
 export type StoragePlatform = 'android' | 'ios' | 'desktop';
 
-export interface DownloadOutcome {
-  method: 'folder' | 'browser';
-  folderName?: string;
-}
+export type DownloadOutcome =
+  | { method: 'folder'; folderName: string }
+  | { method: 'browser' }
+  | { method: 'cancelled' }
+  | { method: 'failed'; error: string };
 
-function getNativeBridge(): NativeStorageBridge | null {
+export function getNativeBridge(): NativeStorageBridge | null {
   if (typeof window === 'undefined') return null;
   const bridge = (window as unknown as { KSBSAStorage?: Partial<NativeStorageBridge> }).KSBSAStorage;
   if (!bridge || typeof bridge.pickDownloadFolder !== 'function' || typeof bridge.saveFile !== 'function') {

@@ -111,6 +111,33 @@ export async function supabaseFetchSubmissions(): Promise<SubmissionRecord[] | n
   return Array.isArray(rows) ? rows.map(rowToSubmission) : null;
 }
 
+/** Only this student's submissions: by reference number when set, else exact full name with no reference. */
+export async function supabaseFetchSubmissionsFor(identity: {
+  indexNumber: string;
+  fullName: string;
+}): Promise<SubmissionRecord[] | null> {
+  if (!isSupabaseConfigured()) return null;
+  const index = identity.indexNumber.trim().toUpperCase();
+  const name = identity.fullName.trim();
+  if (!index && !name) return [];
+  const params = new URLSearchParams();
+  params.set('select', '*');
+  params.set('order', 'submitted_at.desc');
+  params.set('limit', '500');
+  if (index) {
+    params.set('index_number', `ilike.${index}`);
+  } else {
+    params.set('index_number', 'eq.');
+    params.set('student_name', `ilike.${name}`);
+  }
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/exam_submissions?${params.toString()}`, {
+    headers: headers(),
+  });
+  if (!res.ok) return null;
+  const rows = (await res.json()) as SupabaseSubmissionRow[];
+  return Array.isArray(rows) ? rows.map(rowToSubmission) : null;
+}
+
 export async function supabaseDeleteStudentCourseAttempts(
   courseSlug: string,
   indexNumber: string,

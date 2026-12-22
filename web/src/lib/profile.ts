@@ -1,3 +1,5 @@
+import { notifyNative } from './nativeShell';
+
 export type StudentLevel = 'level-100' | 'level-200' | 'level-300';
 
 /**
@@ -135,6 +137,9 @@ export function saveProfile(profile: UserProfile): void {
     localStorage.setItem(PROFILES_KEY, JSON.stringify(profiles));
     localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
     localStorage.removeItem(LEGACY_SIGNED_OUT_KEY);
+    // Mirror the archive into the shell's AsyncStorage so a cleared WebView
+    // storage never costs a returning student their profile / onboarding skip.
+    notifyNative({ type: 'ksbsa:profiles', profile, profiles });
   } catch {
     // Storage unavailable — the profile lasts for this session only.
   }

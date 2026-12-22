@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
 import { HomeIndicator, StatusBar, framedOffsets } from './components/DeviceStage';
 import { RequireAuth } from './components/RequireAuth';
+import { DownloadProvider } from './components/DownloadManager';
 import { ToastProvider } from './components/Toast';
 import { AuthProvider } from './lib/authContext';
 import { useFramed } from './lib/framed';
@@ -40,7 +41,8 @@ export function App() {
   return (
     <ThemeProvider>
       <ToastProvider>
-        <AuthProvider>
+        <DownloadProvider>
+          <AuthProvider>
           <div className="app-root" style={framed ? framedOffsets : undefined}>
             {framed && <StatusBar />}
 
@@ -74,6 +76,7 @@ export function App() {
             {framed && <HomeIndicator />}
           </div>
         </AuthProvider>
+        </DownloadProvider>
       </ToastProvider>
     </ThemeProvider>
   );

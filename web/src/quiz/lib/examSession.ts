@@ -10,6 +10,7 @@ import type {
 } from '../types/exam';
 import {
   isSupabaseConfigured,
+  supabaseFetchSubmissionsFor,
   supabaseDeleteStudentCourseAttempts,
   supabaseFetchCourseConfigs,
   supabaseFetchSubmissions,
@@ -275,6 +276,52 @@ export async function fetchAllSubmissions(): Promise<SubmissionRecord[]> {
     }
   }
   return localRecords.sort((a, b) => b.submittedAt - a.submittedAt);
+}
+
+export interface StudentIdentity {
+  indexNumber: string;
+  fullName: string;
+}
+
+/**
+ * "My results": everything submitted on this device plus every server record
+ * that belongs to this student's profile identity (reference number when set,
+ * otherwise exact full name with no reference) — never the whole cohort.
+ */
+export async function fetchMySubmissions(
+  identity: StudentIdentity | null | undefined,
+): Promise<SubmissionRecord[]> {
+  const local = readLocalSubmissions();
+  const normIndex = (identity?.indexNumber ?? '').trim().toUpperCase();
+  const normName = (identity?.fullName ?? '').trim().toLowerCase();
+
+  const byRef = new Map<string, SubmissionRecord>();
+  for (const item of local) {
+    if (item?.submissionRef) byRef.set(item.submissionRef, item);
+  }
+
+  if (isSupabaseConfigured() && (normIndex || normName)) {
+    try {
+      const remote = await supabaseFetchSubmissionsFor({
+        indexNumber: normIndex,
+        fullName: identity?.fullName ?? '',
+      });
+      if (remote) {
+        for (const item of remote) {
+          const itemIndex = item.student.indexNumber.trim().toUpperCase();
+          const itemName = item.student.fullName.trim().toLowerCase();
+          const mine = normIndex
+            ? itemIndex === normIndex
+            : itemIndex === '' && itemName === normName;
+          if (mine && !byRef.has(item.submissionRef)) byRef.set(item.submissionRef, item);
+        }
+      }
+    } catch {
+      // Offline — the device records above are still shown.
+    }
+  }
+
+  return Array.from(byRef.values()).sort((a, b) => b.submittedAt - a.submittedAt);
 }
 
 function matchesStudentIdentity(

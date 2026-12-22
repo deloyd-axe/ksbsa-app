@@ -19,6 +19,27 @@ async function getJson<T>(path: string): Promise<T> {
 
 const cache = new Map<string, Promise<unknown>>();
 
+const CACHE_PREFIX = 'ksbsa-cache:';
+
+function readCached<T>(key: string): T | null {
+  try {
+    const raw = localStorage.getItem(CACHE_PREFIX + key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { data?: T };
+    return parsed && parsed.data !== undefined ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCached<T>(key: string, data: T): void {
+  try {
+    localStorage.setItem(CACHE_PREFIX + key, JSON.stringify({ at: Date.now(), data }));
+  } catch {
+    // Storage full or unavailable — the in-memory cache still applies.
+  }
+}
+
 function cached<T>(key: string, loader: () => Promise<T>): Promise<T> {
   const hit = cache.get(key);
   if (hit) return hit as Promise<T>;
@@ -40,15 +61,30 @@ function normalizeLecturer(profile: LecturerProfile): LecturerProfile {
 
 export function fetchCourses(): Promise<Course[]> {
   return cached('courses', async () => {
-    const data = await getJson<{ courses: Course[] }>('/api/courses');
-    return data.courses;
+    try {
+      const data = await getJson<{ courses: Course[] }>('/api/courses');
+      writeCached('courses', data.courses);
+      return data.courses;
+    } catch (error) {
+      const fallback = readCached<Course[]>('courses');
+      if (fallback && fallback.length > 0) return fallback;
+      throw error;
+    }
   });
 }
 
 export function fetchResources(): Promise<ResourceItem[]> {
   return cached('resources', async () => {
-    const data = await getJson<{ resources: ResourceItem[] }>('/api/resources');
-    return data.resources.map(normalizeResource);
+    try {
+      const data = await getJson<{ resources: ResourceItem[] }>('/api/resources');
+      const resources = data.resources.map(normalizeResource);
+      writeCached('resources', resources);
+      return resources;
+    } catch (error) {
+      const fallback = readCached<ResourceItem[]>('resources');
+      if (fallback && fallback.length > 0) return fallback;
+      throw error;
+    }
   });
 }
 

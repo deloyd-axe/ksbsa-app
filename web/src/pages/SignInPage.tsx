@@ -195,8 +195,12 @@ export function SignInPage() {
 
         <div className="auth-alt">
           <span>Need help?</span>
+          <a className="text-btn" href={CONTACT_INFO.whatsappHref} target="_blank" rel="noreferrer">
+            WhatsApp
+          </a>
+          <span aria-hidden="true">·</span>
           <a className="text-btn" href={CONTACT_INFO.emailHref}>
-            Contact
+            Email
           </a>
         </div>
       </div>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { useAuth } from '../../lib/authContext';
 import {
   Check,
   Lock,
@@ -55,6 +56,7 @@ function BackToQuizzes({ label = 'Back to quizzes' }: { label?: string }) {
 
 export function QuizPage() {
   const { slug } = useParams<{ slug: string }>();
+  const { profile, updateProfile } = useAuth();
   const course = useMemo(() => getCourseBySlug(slug), [slug]);
   const display = useMemo(() => (course ? quizDisplay(course) : null), [course]);
 
@@ -375,6 +377,10 @@ export function QuizPage() {
             `You've used all ${courseConfig.maxAttempts} attempts for this quiz.`,
           );
           return;
+        }
+        // Keep the profile identity in step with the check-in so "My results" always finds these attempts.
+        if (profile && (profile.fullName !== trimmedName || profile.indexNumber !== normalizedIndex)) {
+          updateProfile({ fullName: trimmedName, indexNumber: normalizedIndex });
         }
         const created = createExamSession(
           course,

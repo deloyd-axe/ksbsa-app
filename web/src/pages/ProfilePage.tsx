@@ -11,7 +11,7 @@ import { useAuth } from '../lib/authContext';
 import { makeAvatarDataUrl } from '../lib/avatar';
 import { LEVELS } from '../lib/constants';
 import { initialsFor } from '../lib/profile';
-import { fetchAllSubmissions } from '../quiz/lib/examSession';
+import { fetchMySubmissions } from '../quiz/lib/examSession';
 import type { SubmissionRecord } from '../quiz/types/exam';
 
 interface ResultStats {
@@ -41,10 +41,13 @@ export function ProfilePage() {
   const [submissions, setSubmissions] = useState<SubmissionRecord[]>([]);
 
   useEffect(() => {
+    if (!profile) return;
     let active = true;
-    void fetchAllSubmissions().then((records) => {
-      if (active) setSubmissions(records);
-    });
+    void fetchMySubmissions({ indexNumber: profile.indexNumber, fullName: profile.fullName }).then(
+      (records) => {
+        if (active) setSubmissions(records);
+      },
+    );
     return () => {
       active = false;
     };

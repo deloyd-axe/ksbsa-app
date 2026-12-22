@@ -1,8 +1,10 @@
 import type { AcademicLevel, ResourceCategory, SemesterCode } from './types';
 
 export const CONTACT_INFO = {
-  email: 'ksbsa.vp@gmail.com',
-  emailHref: 'mailto:ksbsa.vp@gmail.com',
+  email: 'garailabs@gmail.com',
+  emailHref: 'mailto:garailabs@gmail.com',
+  whatsapp: '0509343214',
+  whatsappHref: 'https://wa.me/233509343214',
 } as const;
 
 export const LEVELS: { id: AcademicLevel; label: string; shortLabel: string }[] = [
