@@ -1,0 +1,235 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  BackHandler,
+  Linking,
+  Platform,
+  StatusBar as RNStatusBar,
+  View,
+  useColorScheme,
+} from 'react-native';
+import { WebView as RNWebView, type WebViewMessageEvent, type WebViewProps } from 'react-native-webview';
+import * as WebBrowser from 'expo-web-browser';
+import * as ExpoLinking from 'expo-linking';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { StatusBar } from 'expo-status-bar';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SignInView } from '../components/SignInView';
+import { SESSION_KEY, WEB_APP_URL, parseSessionFromUrl, type StoredSession } from '../lib/webapp';
+
+type Phase = 'loading' | 'signed-out' | 'app';
+
+interface WebViewHandle {
+  injectJavaScript: (script: string) => void;
+  reload: () => void;
+  goBack: () => void;
+}
+
+/** react-native-webview 14 ships props that collapse to `never` under RN 0.88 typings — pin the shape we use. */
+const WebView = RNWebView as unknown as React.ComponentType<
+  WebViewProps & { ref?: React.Ref<WebViewHandle>; key?: string }
+>;
+
+const LIGHT_BG = '#FDFDFC';
+const DARK_BG = '#0E1014';
+const BLUE = '#004AAD';
+const CONTACT = 'mailto:ksbsa.vp@gmail.com';
+
+/**
+ * Native shell: the live web app is the single source of truth for every
+ * screen, so the phone shows exactly what the preview shows. The only native
+ * surface is the sign-in deck; Google itself runs in the system auth tab.
+ */
+export default function AppShell() {
+  const insets = useSafeAreaInsets();
+  const scheme = useColorScheme();
+  const isDark = scheme === 'dark';
+  const webRef = useRef<WebViewHandle>(null);
+
+  const [phase, setPhase] = useState<Phase>('loading');
+  const [session, setSession] = useState<StoredSession | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const acceptSession = useCallback(async (next: StoredSession) => {
+    setBusy(false);
+    setError('');
+    setSession(next);
+    setPhase('app');
+    await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(next)).catch(() => {});
+  }, []);
+
+  // Boot: deep link or stored session.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const initial = await ExpoLinking.getInitialURL().catch(() => null);
+      const fromLink = initial ? parseSessionFromUrl(initial) : null;
+      if (fromLink) {
+        await acceptSession(fromLink);
+        return;
+      }
+      const raw = await AsyncStorage.getItem(SESSION_KEY).catch(() => null);
+      let stored: StoredSession | null = null;
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw) as StoredSession;
+          if (parsed && typeof parsed.sub === 'string') stored = parsed;
+        } catch {
+          stored = null;
+        }
+      }
+      if (cancelled) return;
+      if (stored) {
+        setSession(stored);
+        setPhase('app');
+      } else {
+        setPhase('signed-out');
+      }
+    })();
+    const subscription = Linking.addEventListener('url', (event) => {
+      const parsed = parseSessionFromUrl(event.url);
+      if (parsed) void acceptSession(parsed);
+    });
+    return () => {
+      cancelled = true;
+      subscription.remove();
+    };
+  }, [acceptSession]);
+
+  // Google sign-in: the web gate runs in the system auth tab (deck removed there), then `ksbsa://auth`.
+  const signIn = useCallback(async () => {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const result = await WebBrowser.openAuthSessionAsync(`${WEB_APP_URL}/sign-in?native=1`, 'ksbsa://auth');
+      if (result.type === 'success' && result.url) {
+        const parsed = parseSessionFromUrl(result.url);
+        if (parsed) {
+          await acceptSession(parsed);
+          return;
+        }
+      }
+      setBusy(false);
+    } catch {
+      setBusy(false);
+      setError('Could not open Google sign-in. Try again.');
+    }
+  }, [busy, acceptSession]);
+
+  const seedSession = useMemo(() => {
+    if (!session) return '';
+    const literal = JSON.stringify(JSON.stringify(session));
+    return `(function(){try{var k=${JSON.stringify(SESSION_KEY)};if(!localStorage.getItem(k)){localStorage.setItem(k,${literal});}}catch(e){}})();true;`;
+  }, [session]);
+
+  const onWebMessage = useCallback(async (event: WebViewMessageEvent) => {
+    try {
+      const data = JSON.parse(event.nativeEvent.data) as { type?: string; session?: StoredSession };
+      if (data.type === 'ksbsa:signed-out') {
+        await AsyncStorage.removeItem(SESSION_KEY).catch(() => {});
+        setSession(null);
+        setPhase('signed-out');
+      } else if (data.type === 'ksbsa:session' && data.session && typeof data.session.sub === 'string') {
+        setSession(data.session);
+        await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(data.session)).catch(() => {});
+      } else if (data.type === 'ksbsa:back-root') {
+        BackHandler.exitApp();
+      }
+    } catch {
+      // ignore non-JSON messages
+    }
+  }, []);
+
+  // Android hardware back: walk the SPA history first, exit at the root.
+  useEffect(() => {
+    if (phase !== 'app') return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      webRef.current?.injectJavaScript(
+        "if (window.history.state && typeof window.history.state.idx === 'number' && window.history.state.idx > 0) { window.history.back(); } else { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'ksbsa:back-root' })); } true;",
+      );
+      return true;
+    });
+    return () => subscription.remove();
+  }, [phase]);
+
+  const bg = isDark ? DARK_BG : LIGHT_BG;
+
+  if (phase === 'loading') {
+    return (
+      <View style={{ flex: 1, backgroundColor: BLUE, alignItems: 'center', justifyContent: 'center' }}>
+        <StatusBar style="light" />
+        <ActivityIndicator color="#FFFFFF" />
+      </View>
+    );
+  }
+
+  if (phase === 'signed-out') {
+    return (
+      <View style={{ flex: 1, backgroundColor: BLUE }}>
+        <StatusBar style="light" />
+        <SignInView
+          busy={busy}
+          error={error}
+          onGoogle={() => void signIn()}
+          onContact={() => {
+            Linking.openURL(CONTACT).catch(() => {});
+          }}
+        />
+      </View>
+    );
+  }
+
+  const topInset = Platform.OS === 'android' ? Math.max(insets.top, RNStatusBar.currentHeight ?? 0) : insets.top;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: bg, paddingTop: topInset, paddingBottom: insets.bottom }}>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <WebView
+        key={session?.sub ?? 'guest'}
+        ref={webRef}
+        source={{ uri: `${WEB_APP_URL}/` }}
+        originWhitelist={['*']}
+        javaScriptEnabled
+        domStorageEnabled
+        sharedCookiesEnabled
+        setSupportMultipleWindows={false}
+        allowsBackForwardNavigationGestures
+        overScrollMode="never"
+        injectedJavaScriptBeforeContentLoaded={seedSession}
+        onMessage={(event) => void onWebMessage(event)}
+        onContentProcessDidTerminate={() => webRef.current?.reload()}
+        onShouldStartLoadWithRequest={(request: { url: string }) => {
+          const url = request.url;
+          if (
+            url.startsWith('about:') ||
+            url.startsWith(WEB_APP_URL) ||
+            url.startsWith('https://accounts.google.com') ||
+            url.startsWith('https://ksbsamaterials.vercel.app') ||
+            url.startsWith('https://openidconnect.googleapis.com')
+          ) {
+            return true;
+          }
+          if (url.startsWith('mailto:') || url.startsWith('tel:')) {
+            Linking.openURL(url).catch(() => {});
+            return false;
+          }
+          if (url.startsWith('http')) {
+            WebBrowser.openBrowserAsync(url).catch(() => {});
+            return false;
+          }
+          return true;
+        }}
+        startInLoadingState
+        renderLoading={() => (
+          <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
+            <ActivityIndicator color={isDark ? '#7FB0FF' : BLUE} />
+          </View>
+        )}
+        style={{ flex: 1, backgroundColor: bg }}
+        containerStyle={{ flex: 1, backgroundColor: bg }}
+      />
+    </View>
+  );
+}

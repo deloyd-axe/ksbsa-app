@@ -1972,6 +1972,21 @@ html.exam-blackout-active .exam-sheet-content {
   background: transparent;
 }
 
+/* Native app sign-in tab (?native=1): the deck lives natively in the app,
+   so the system auth tab shows only the Google action on the paper ground. */
+.auth-page--native {
+  justify-content: center;
+  background: var(--paper);
+}
+.auth-page--native .auth-panel {
+  flex: 0 0 auto;
+  margin-top: 0;
+  padding: 28px 24px calc(28px + var(--safe-bottom));
+  border-radius: 0;
+  background: var(--paper);
+  box-shadow: none;
+}
+
 /* Framed status bar sits on the blue stage — white glyphs there. */
 html.auth-active .status-bar {
   color: #fff;

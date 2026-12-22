@@ -130,8 +130,7 @@ export function SignInPage() {
     // deep link scheme instead of navigating into the web app.
     if (nativeBridge) {
       return (
-        <div className="auth-page">
-          <AuthStage />
+        <div className="auth-page auth-page--native">
           <div className="auth-panel">
             <span className="auth-badge">Signed in</span>
             <h1 className="auth-panel-title">Returning to the app</h1>
@@ -152,8 +151,8 @@ export function SignInPage() {
   const isSignup = mode === 'signup';
 
   return (
-    <div className="auth-page">
-      <AuthStage />
+    <div className={nativeBridge ? 'auth-page auth-page--native' : 'auth-page'}>
+      {nativeBridge ? null : <AuthStage />}
 
       <div className="auth-panel">
         <span className="auth-badge">Welcome</span>
