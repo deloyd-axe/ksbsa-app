@@ -26,6 +26,7 @@ import {
   getOrderedQuestions,
   getRemainingMs,
   gradeAnswers,
+  isUnlimitedAttempts,
   loadExamSession,
   recordSubmission,
   postSubmissionToServer,
@@ -296,7 +297,7 @@ export function QuizPage() {
       session.student.indexNumber,
       session.student.fullName,
     );
-    if (priorAttempts >= courseConfig.maxAttempts) return;
+    if (!isUnlimitedAttempts(courseConfig.maxAttempts) && priorAttempts >= courseConfig.maxAttempts) return;
     clearExamSession(course.slug);
     const fresh = createExamSession(
       course,
@@ -372,7 +373,7 @@ export function QuizPage() {
       setCheckingAttempts(true);
       try {
         const priorAttempts = await countStudentAttempts(course.slug, normalizedIndex, trimmedName);
-        if (priorAttempts >= courseConfig.maxAttempts) {
+        if (!isUnlimitedAttempts(courseConfig.maxAttempts) && priorAttempts >= courseConfig.maxAttempts) {
           setAttemptLimitError(
             `You've used all ${courseConfig.maxAttempts} attempts for this quiz.`,
           );
@@ -417,7 +418,9 @@ export function QuizPage() {
 
             <p className="mt-4 text-[13px] text-ink-2 tabular-nums">
               {course.questions.length} questions · {formatDurationMinutes(courseConfig.durationMinutes)} ·{' '}
-              {courseConfig.maxAttempts} attempts
+              {isUnlimitedAttempts(courseConfig.maxAttempts)
+                ? 'Unlimited attempts'
+                : `${courseConfig.maxAttempts} attempts`}
             </p>
 
             <ul aria-label="Quiz rules" className="mt-6 space-y-2.5">
@@ -559,7 +562,8 @@ export function QuizPage() {
   if (session.status === 'submitted') {
     const answeredCount = countAnswered(session.answers);
     const attemptNumber = session.attemptNumber ?? 1;
-    const canRetake = attemptNumber < courseConfig.maxAttempts && courseConfig.isOpen;
+    const unlimited = isUnlimitedAttempts(courseConfig.maxAttempts);
+    const canRetake = (unlimited || attemptNumber < courseConfig.maxAttempts) && courseConfig.isOpen;
     const scoreVisible = courseConfig.scoreRelease === 'immediate';
     const grade =
       typeof session.score === 'number'
@@ -593,7 +597,11 @@ export function QuizPage() {
               <span className="font-display text-[13px] leading-none font-extrabold tracking-[0.01em] text-blue-ink">
                 {display.code}
               </span>
-              <span className="meta">Attempt {attemptNumber} of {courseConfig.maxAttempts}</span>
+              <span className="meta">
+                {unlimited
+                  ? `Attempt ${attemptNumber}`
+                  : `Attempt ${attemptNumber} of ${courseConfig.maxAttempts}`}
+              </span>
             </div>
 
             <h1 className="mt-3 font-display text-[24px] leading-[1.16] font-bold tracking-[-0.025em] text-ink">
@@ -670,7 +678,9 @@ export function QuizPage() {
                 >
                   <RotateCcw size={ICON_SIZE} strokeWidth={ICON_STROKE} aria-hidden="true" />
                   <span>
-                    Retake quiz (attempt {attemptNumber + 1} of {courseConfig.maxAttempts})
+                    {unlimited
+                      ? `Try again (attempt ${attemptNumber + 1})`
+                      : `Retake quiz (attempt ${attemptNumber + 1} of ${courseConfig.maxAttempts})`}
                   </span>
                 </button>
               )}

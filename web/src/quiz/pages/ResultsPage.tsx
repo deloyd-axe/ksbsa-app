@@ -32,9 +32,11 @@ function formatSubmittedAt(timestamp: number): string {
 
 function ResultRow({
   record,
+  isBest,
   onReview,
 }: {
   record: SubmissionRecord;
+  isBest: boolean;
   onReview: (record: SubmissionRecord) => void;
 }) {
   const course = getCourseBySlug(record.courseSlug);
@@ -52,7 +54,8 @@ function ResultRow({
           <span className="course-title">{title}</span>
         </p>
         <p className="course-meta">
-          Attempt {record.attemptNumber} · {formatSubmittedAt(record.submittedAt)} ·{' '}
+          Attempt {record.attemptNumber}
+          {isBest ? ' · Best' : ''} · {formatSubmittedAt(record.submittedAt)} ·{' '}
           {formatDurationSeconds(record.durationUsedSeconds)}
         </p>
         <p className="mt-1 text-[12.5px] font-semibold text-blue-ink tabular-nums">
@@ -148,6 +151,25 @@ export function ResultsPage() {
     return localRecords;
   }, [searched, results, localRecords]);
 
+  const highlights = useMemo(() => {
+    const scored = shownRecords.filter((r) => typeof r.percentage === 'number');
+    if (scored.length === 0) return null;
+    const bestPct = Math.max(...scored.map((r) => r.percentage ?? 0));
+    const avgPct = Math.round(
+      scored.reduce((s, r) => s + (r.percentage ?? 0), 0) / scored.length,
+    );
+    const bestRefs = new Set<string>();
+    const bestByCourse = new Map<string, SubmissionRecord>();
+    for (const r of scored) {
+      const prev = bestByCourse.get(r.courseSlug);
+      if (!prev || (r.percentage ?? 0) > (prev.percentage ?? 0)) {
+        bestByCourse.set(r.courseSlug, r);
+      }
+    }
+    for (const r of bestByCourse.values()) bestRefs.add(r.submissionRef);
+    return { bestPct, avgPct, count: shownRecords.length, bestRefs };
+  }, [shownRecords]);
+
   return (
     <div className="page">
       <TopBar title="Results" backTo="/quizzes" />
@@ -189,6 +211,29 @@ export function ResultsPage() {
             </button>
           </form>
 
+          {!searching && highlights && (
+            <div className="mt-5 grid grid-cols-3 gap-2.5" aria-label="Quiz highlights">
+              <div className="rounded-[18px] bg-blue p-3.5 text-white">
+                <p className="text-[11px] font-medium text-white/80">Best</p>
+                <p className="mt-1 font-display text-[22px] leading-none font-extrabold tabular-nums">
+                  {highlights.bestPct}%
+                </p>
+              </div>
+              <div className="rounded-[18px] bg-tile p-3.5">
+                <p className="text-[11px] font-medium text-muted">Attempts</p>
+                <p className="mt-1 font-display text-[22px] leading-none font-extrabold text-ink tabular-nums">
+                  {highlights.count}
+                </p>
+              </div>
+              <div className="rounded-[18px] bg-tile p-3.5">
+                <p className="text-[11px] font-medium text-muted">Average</p>
+                <p className="mt-1 font-display text-[22px] leading-none font-extrabold text-blue-ink tabular-nums">
+                  {highlights.avgPct}%
+                </p>
+              </div>
+            </div>
+          )}
+
           <div className="mt-6">
             <div className="mb-2.5 flex items-baseline justify-between px-1">
               <h2 className="section-title">
@@ -224,7 +269,15 @@ export function ResultsPage() {
             ) : (
               <div className="sheet-card divide-line">
                 {shownRecords.map((record) => (
-                  <ResultRow key={record.submissionRef} record={record} onReview={setReviewRecord} />
+                  <ResultRow
+                    key={record.submissionRef}
+                    record={record}
+                    isBest={
+                      shownRecords.length > 1 &&
+                      Boolean(highlights?.bestRefs.has(record.submissionRef))
+                    }
+                    onReview={setReviewRecord}
+                  />
                 ))}
               </div>
             )}
