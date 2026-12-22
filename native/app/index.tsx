@@ -30,10 +30,37 @@ const WebView = RNWebView as unknown as React.ComponentType<
   WebViewProps & { ref?: React.Ref<WebViewHandle>; key?: string }
 >;
 
+const ARCHIVE_KEYS = ['ksbsa-mobile:profile', 'ksbsa-mobile:profiles', 'ksbsa-mobile:theme'] as const;
+
 const LIGHT_BG = '#FDFDFC';
 const DARK_BG = '#0E1014';
 const BLUE = '#004AAD';
 const CONTACT = 'mailto:ksbsa.vp@gmail.com';
+
+/** Pulls the device archive written by the previous native build (profile, accounts, theme). */
+async function loadArchive(activeSub: string): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  try {
+    const entries = await AsyncStorage.multiGet([...ARCHIVE_KEYS]);
+    for (const [key, value] of entries) {
+      if (key && typeof value === 'string' && value.length > 0) out[key] = value;
+    }
+  } catch {
+    // no archive — the web app starts fresh for this account
+  }
+  // Older builds stored only the active profile — backfill the per-sub archive.
+  if (!out['ksbsa-mobile:profiles'] && out['ksbsa-mobile:profile']) {
+    try {
+      const profile = JSON.parse(out['ksbsa-mobile:profile']) as { sub?: string };
+      if (profile && typeof profile.sub === 'string' && profile.sub === activeSub) {
+        out['ksbsa-mobile:profiles'] = JSON.stringify({ [profile.sub]: profile });
+      }
+    } catch {
+      // malformed legacy profile — ignore
+    }
+  }
+  return out;
+}
 
 /**
  * Native shell: the live web app is the single source of truth for every
@@ -50,10 +77,12 @@ export default function AppShell() {
   const [session, setSession] = useState<StoredSession | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [archive, setArchive] = useState<Record<string, string>>({});
 
   const acceptSession = useCallback(async (next: StoredSession) => {
     setBusy(false);
     setError('');
+    setArchive(await loadArchive(next.sub));
     setSession(next);
     setPhase('app');
     await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(next)).catch(() => {});
@@ -81,6 +110,8 @@ export default function AppShell() {
       }
       if (cancelled) return;
       if (stored) {
+        setArchive(await loadArchive(stored.sub));
+        if (cancelled) return;
         setSession(stored);
         setPhase('app');
       } else {
@@ -118,11 +149,16 @@ export default function AppShell() {
     }
   }, [busy, acceptSession]);
 
-  const seedSession = useMemo(() => {
+  /**
+   * Seeds the WebView's localStorage before the web app boots: the Google session
+   * plus the device archive (profile, account map, theme) so a returning student
+   * lands on Home, never on onboarding again. Existing web values are never overwritten.
+   */
+  const seedScript = useMemo(() => {
     if (!session) return '';
-    const literal = JSON.stringify(JSON.stringify(session));
-    return `(function(){try{var k=${JSON.stringify(SESSION_KEY)};if(!localStorage.getItem(k)){localStorage.setItem(k,${literal});}}catch(e){}})();true;`;
-  }, [session]);
+    const entries: Record<string, string> = { ...archive, [SESSION_KEY]: JSON.stringify(session) };
+    return `(function(){try{var s=${JSON.stringify(entries)};for(var k in s){if(localStorage.getItem(k)===null)localStorage.setItem(k,s[k]);}}catch(e){}})();true;`;
+  }, [session, archive]);
 
   const onWebMessage = useCallback(async (event: WebViewMessageEvent) => {
     try {
@@ -187,7 +223,7 @@ export default function AppShell() {
     <View style={{ flex: 1, backgroundColor: bg, paddingTop: topInset, paddingBottom: insets.bottom }}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <WebView
-        key={session?.sub ?? 'guest'}
+        key={`${session?.sub ?? 'guest'}:${session?.signedInAt ?? 0}`}
         ref={webRef}
         source={{ uri: `${WEB_APP_URL}/` }}
         originWhitelist={['*']}
@@ -197,7 +233,7 @@ export default function AppShell() {
         setSupportMultipleWindows={false}
         allowsBackForwardNavigationGestures
         overScrollMode="never"
-        injectedJavaScriptBeforeContentLoaded={seedSession}
+        injectedJavaScriptBeforeContentLoaded={seedScript}
         onMessage={(event) => void onWebMessage(event)}
         onContentProcessDidTerminate={() => webRef.current?.reload()}
         onShouldStartLoadWithRequest={(request: { url: string }) => {

@@ -180,3 +180,11 @@ This register exists because the six theme examples (icon colourisation, clean c
 - When you touch a screen: grep the file for numeric values you rely on and confirm they match this register; if the code and the register disagree, fix one of them in the same change (code wins for implementation, register wins for intent).
 - When the user says something in passing ("that heading feels big", "use the grey here", "why is this bold") — that is a detail: add it to the register (and to the relevant section of `design-system.md` if it is a principle) before finishing.
 - Never leave a review note only in a commit message or chat. If it matters enough to fix, it matters enough to write down.
+
+
+## Native shell (2.6.0)
+- Native app = WebView of the live web app; only native surface is the sign-in deck (`SignInView.tsx`) — never re-implement screens in RN.
+- Web `?native=1` sign-in = panel only (`.auth-page--native`); deck lives in the app on that path.
+- Deep-link return: `ksbsa://auth?session=<encoded JSON>`; web→native messages `ksbsa:session` / `ksbsa:signed-out` / `ksbsa:back-root`.
+- Seed keys (only when localStorage null): `ksbsa-mobile:session|profile|profiles|theme`; WebView key `sub:signedInAt`.
+- StudentLevel values: `level-100`, `level-200`, `level-300`. Theme is a plain string.
