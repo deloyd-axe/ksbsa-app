@@ -1479,7 +1479,9 @@ html.exam-blackout-active .exam-sheet-content {
 }
 
 .auth-slide-title--student {
-  text-wrap: balance;
+  font-size: clamp(21px, 5.8vw, 25px);
+  line-height: 1.04;
+  white-space: nowrap;
 }
 
 .auth-slide-head {
@@ -1580,7 +1582,7 @@ html.exam-blackout-active .exam-sheet-content {
 
 .auth-spark--b {
   left: 26px;
-  top: 250px;
+  bottom: 44px;
   width: 12px;
   height: 12px;
   opacity: 0.9;
@@ -1655,10 +1657,11 @@ html.exam-blackout-active .exam-sheet-content {
 }
 
 .auth-disc--student {
-  right: -80px;
-  top: 172px;
-  width: 300px;
-  height: 300px;
+  right: -108px;
+  top: 48%;
+  width: 336px;
+  height: 336px;
+  transform: translateY(-50%);
 }
 
 .auth-student {

@@ -99,12 +99,17 @@ export function AuthStage({ variant = 'full' }: AuthStageProps) {
                     alt=""
                     draggable={false}
                   />
-                  <span className="auth-burst auth-burst--student" aria-hidden="true" />
                   <span className="auth-disc auth-disc--student" aria-hidden="true" />
                   <Spark className="auth-spark--a" />
                   <Spark className="auth-spark--b" />
                   <h2 className="auth-slide-title auth-slide-title--student">
-                    ACCESS ALL YOUR COURSE MATERIALS IN ONE PLACE
+                    ACCESS ALL
+                    <br />
+                    YOUR COURSE
+                    <br />
+                    MATERIALS IN
+                    <br />
+                    ONE PLACE!
                   </h2>
                   <img
                     className="auth-student"
