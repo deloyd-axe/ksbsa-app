@@ -1,5 +1,5 @@
-import { Suspense, lazy } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { Suspense, lazy, useEffect } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
 import { HomeIndicator, StatusBar, framedOffsets } from './components/DeviceStage';
 import { RequireAuth } from './components/RequireAuth';
@@ -8,6 +8,8 @@ import { ToastProvider } from './components/Toast';
 import { AuthProvider } from './lib/authContext';
 import { useFramed } from './lib/framed';
 import { ThemeProvider } from './lib/theme';
+import { COURSES } from './quiz/data/courses';
+import { loadExamSession } from './quiz/lib/examSession';
 import { AboutPage } from './pages/AboutPage';
 import { CoursePage } from './pages/CoursePage';
 import { HomePage } from './pages/HomePage';
@@ -35,6 +37,28 @@ const QuizListPage = lazy(() =>
   import('./quiz/pages/QuizListPage').then((mod) => ({ default: mod.QuizListPage })),
 );
 
+/** Keeps OS-level screenshot blocking active across ALL quiz pages whenever any quiz session is live. */
+function QuizCaptureGuard() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const onQuizRoute = pathname.startsWith('/quiz');
+    const hasActiveSession = onQuizRoute && COURSES.some((c) => loadExamSession(c.slug)?.status === 'active');
+    try {
+      const bridge = (
+        window as unknown as {
+          ReactNativeWebView?: { postMessage?: (msg: string) => void };
+        }
+      ).ReactNativeWebView;
+      if (bridge && typeof bridge.postMessage === 'function') {
+        bridge.postMessage(JSON.stringify({ type: 'ksbsa:screen-capture', allow: !hasActiveSession }));
+      }
+    } catch {
+      // Plain browser — native bridge unavailable.
+    }
+  }, [pathname]);
+  return null;
+}
+
 export function App() {
   const framed = useFramed();
 
@@ -43,6 +67,7 @@ export function App() {
       <ToastProvider>
         <DownloadProvider>
           <AuthProvider>
+          <QuizCaptureGuard />
           <div className="app-root" style={framed ? framedOffsets : undefined}>
             {framed && <StatusBar />}
 

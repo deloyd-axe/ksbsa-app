@@ -50,16 +50,18 @@ jobs:
           cd android
           ./gradlew assembleRelease --no-daemon
       - name: Name the APK
+        id: meta
         run: |
           VERSION=$(node -p "require('./app.json').expo.version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           cp android/app/build/outputs/apk/release/app-release.apk "android/app/build/outputs/apk/release/ksbsa-app-android-v${VERSION}.apk"
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.1.0
-          name: KSBSA app — Android v1.1.0
+          tag_name: v${{ steps.meta.outputs.version }}
+          name: KSBSA app — Android v${{ steps.meta.outputs.version }}
           files: native/android/app/build/outputs/apk/release/ksbsa-app-android-v*.apk
           generate_release_notes: true
           body: |
-            Android release APK for the KSBSA Resource Portal app (package `com.deloydaxe.ksbsa`).
+            Android release APK for the KSBSA Resource Portal app v${{ steps.meta.outputs.version }} (package `com.deloydaxe.ksbsa`).
             Download the APK on an Android phone to install it.

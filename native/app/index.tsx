@@ -10,6 +10,7 @@ import {
 import { WebView as RNWebView, type WebViewMessageEvent, type WebViewProps } from 'react-native-webview';
 import * as WebBrowser from 'expo-web-browser';
 import * as ExpoLinking from 'expo-linking';
+import * as ScreenCapture from 'expo-screen-capture';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -39,6 +40,7 @@ const ARCHIVE_KEYS = ['ksbsa-mobile:profile', 'ksbsa-mobile:profiles', 'ksbsa-mo
 const LIGHT_BG = '#FDFDFC';
 const DARK_BG = '#0E1014';
 const BLUE = '#004AAD';
+const CAPTURE_KEY = 'ksbsa-quiz-session';
 const WHATSAPP_URL = 'https://wa.me/233509343214';
 const EMAIL_URL = 'mailto:garailabs@gmail.com';
 
@@ -87,6 +89,32 @@ export default function AppShell() {
   const [archive, setArchive] = useState<Record<string, string>>({});
   /** Theme resolved by the web app (System / Light / Dark A / Dark B) — drives the status bar. */
   const [appTheme, setAppTheme] = useState<Scheme>(webScheme);
+  const captureSubRef = useRef<ScreenCapture.Subscription | null>(null);
+
+  const setScreenCaptureAllowed = useCallback(async (allow: boolean) => {
+    if (allow) {
+      captureSubRef.current?.remove();
+      captureSubRef.current = null;
+      await ScreenCapture.allowScreenCaptureAsync(CAPTURE_KEY).catch(() => {});
+      return;
+    }
+    await ScreenCapture.preventScreenCaptureAsync(CAPTURE_KEY).catch(() => {});
+    if (!captureSubRef.current) {
+      captureSubRef.current = ScreenCapture.addScreenshotListener(() => {
+        webRef.current?.injectJavaScript(
+          "window.dispatchEvent(new CustomEvent('ksbsa-native-screenshot'));true;",
+        );
+      });
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      captureSubRef.current?.remove();
+      captureSubRef.current = null;
+      void ScreenCapture.allowScreenCaptureAsync(CAPTURE_KEY).catch(() => {});
+    };
+  }, []);
 
   // Keep the status bar in step with the system scheme until the page reports its own.
   useEffect(() => {
@@ -222,10 +250,13 @@ try{if(typeof navigator.share!=='function'){Object.defineProperty(navigator,'sha
           method?: string;
           args?: Record<string, unknown>;
           resolved?: string;
+          allow?: boolean;
           profile?: unknown;
           profiles?: unknown;
         };
-        if (data.type === 'ksbsa:signed-out') {
+        if (data.type === 'ksbsa:screen-capture' && typeof data.allow === 'boolean') {
+          void setScreenCaptureAllowed(data.allow);
+        } else if (data.type === 'ksbsa:signed-out') {
           await AsyncStorage.removeItem(SESSION_KEY).catch(() => {});
           setSession(null);
           setPhase('signed-out');
@@ -255,7 +286,7 @@ try{if(typeof navigator.share!=='function'){Object.defineProperty(navigator,'sha
         // ignore non-JSON messages
       }
     },
-    [replyBridge],
+    [replyBridge, setScreenCaptureAllowed],
   );
 
   // Android hardware back: walk the SPA history first, exit at the root.

@@ -13,6 +13,21 @@ function setDomBlackout(active: boolean) {
 // 3. Re-arms reliably across repeated captures via visibility, blur, pagehide, freeze, beforeprint,
 //    and a lightweight focus heartbeat so protection never "gives up" after the first trigger.
 // 4. Blocks text selection, copy/cut/paste, right-click, print, save, and DevTools shortcuts.
+function postNativeCapturePolicy(allow: boolean) {
+  try {
+    const bridge = (
+      window as unknown as {
+        ReactNativeWebView?: { postMessage?: (msg: string) => void };
+      }
+    ).ReactNativeWebView;
+    if (bridge && typeof bridge.postMessage === 'function') {
+      bridge.postMessage(JSON.stringify({ type: 'ksbsa:screen-capture', allow }));
+    }
+  } catch {
+    // Plain browser — native bridge is absent.
+  }
+}
+
 export function useExamProtection(
   enabled: boolean,
   onShieldTriggered?: () => void,
@@ -40,8 +55,12 @@ export function useExamProtection(
       shieldedRef.current = false;
       setDomBlackout(false);
       setIsShielded(false);
+      postNativeCapturePolicy(true);
       return;
     }
+
+    // Enforce OS-level screenshot & screen-recording blocking (Android FLAG_SECURE / iOS capture guard).
+    postNativeCapturePolicy(false);
 
     const triggerShield = (force = false) => {
       // Synchronous DOM blackout first — hides exam sheet before the next compositor paint.
@@ -126,6 +145,10 @@ export function useExamProtection(
       triggerShield(true);
     };
 
+    const handleNativeScreenshot = () => {
+      triggerShield(true);
+    };
+
     // Heartbeat catches silent focus loss on mobile (Quick Settings shade, split-screen,
     // picture-in-picture, or repeated OS captures where window.blur does not re-fire).
     const focusPoll = window.setInterval(() => {
@@ -151,10 +174,12 @@ export function useExamProtection(
     window.addEventListener('blur', handleWindowBlur);
     window.addEventListener('pagehide', handlePageHide);
     window.addEventListener('beforeprint', handleBeforePrint);
+    window.addEventListener('ksbsa-native-screenshot', handleNativeScreenshot);
 
     return () => {
       window.clearInterval(focusPoll);
       setDomBlackout(false);
+      postNativeCapturePolicy(true);
       document.removeEventListener('copy', blockEvent);
       document.removeEventListener('cut', blockEvent);
       document.removeEventListener('paste', blockEvent);
@@ -170,6 +195,7 @@ export function useExamProtection(
       window.removeEventListener('blur', handleWindowBlur);
       window.removeEventListener('pagehide', handlePageHide);
       window.removeEventListener('beforeprint', handleBeforePrint);
+      window.removeEventListener('ksbsa-native-screenshot', handleNativeScreenshot);
     };
   }, [enabled]);
 
