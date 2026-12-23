@@ -1,11 +1,11 @@
-import { Suspense, lazy, useEffect } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Suspense, lazy, useEffect, useRef } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
 import { HomeIndicator, StatusBar, framedOffsets } from './components/DeviceStage';
 import { RequireAuth } from './components/RequireAuth';
 import { DownloadProvider } from './components/DownloadManager';
 import { InstallAppPrompt } from './components/InstallAppPrompt';
-import { ToastProvider } from './components/Toast';
+import { ToastProvider, useToast } from './components/Toast';
 import { AuthProvider } from './lib/authContext';
 import { useFramed } from './lib/framed';
 import { ThemeProvider } from './lib/theme';
@@ -60,6 +60,91 @@ function QuizCaptureGuard() {
   return null;
 }
 
+/**
+ * Installed PWA back-button guard: keeps hardware/gesture Back inside the app
+ * (returning to Home from root tabs, and requiring a double-back at Home with a
+ * brief toast to exit). Skipped inside the native APK WebView where BackHandler runs.
+ */
+function PwaBackGuard() {
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const pathRef = useRef(pathname);
+  const lastBackRef = useRef(0);
+  const exitingRef = useRef(false);
+  pathRef.current = pathname;
+
+  useEffect(() => {
+    const isNative = Boolean(
+      (window as unknown as { ReactNativeWebView?: unknown; __ksbsaShell?: unknown }).ReactNativeWebView ||
+        (window as unknown as { __ksbsaShell?: unknown }).__ksbsaShell,
+    );
+    const isStandalone =
+      Boolean(window.matchMedia?.('(display-mode: standalone)').matches) ||
+      (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
+
+    if (isNative || !isStandalone) return;
+
+    const armTrap = () => {
+      if (exitingRef.current) return;
+      const st = (window.history.state ?? {}) as Record<string, unknown>;
+      if (st.__ksbsaPwaTrap || st.__ksbsaSheet || st.__ksbsaInstallSheet) return;
+      if (typeof st.idx === 'number' && st.idx > 0) return;
+      try {
+        window.history.replaceState({ ...st, idx: 0, __ksbsaPwaBase: true }, '');
+        window.history.pushState({ ...st, idx: 0, __ksbsaPwaTrap: true }, '', window.location.href);
+      } catch {
+        // Ignore history errors in restricted contexts.
+      }
+    };
+
+    armTrap();
+    window.addEventListener('pointerdown', armTrap, { once: true, capture: true });
+
+    const onPopState = () => {
+      if (exitingRef.current) return;
+      const st = (window.history.state ?? {}) as Record<string, unknown>;
+      if (!st.__ksbsaPwaBase) return;
+
+      const currentPath = pathRef.current;
+      // If on a secondary root screen, route back to Home instead of exiting.
+      if (currentPath !== '/' && currentPath !== '/sign-in') {
+        lastBackRef.current = 0;
+        try {
+          window.history.pushState({ ...st, idx: 0, __ksbsaPwaBase: undefined, __ksbsaPwaTrap: true }, '', window.location.href);
+        } catch {
+          // Ignore
+        }
+        navigate('/', { replace: true });
+        return;
+      }
+
+      const now = Date.now();
+      if (now - lastBackRef.current < 2000) {
+        exitingRef.current = true;
+        window.history.back();
+        return;
+      }
+
+      lastBackRef.current = now;
+      toast('Press back again to exit');
+      try {
+        window.history.pushState({ ...st, idx: 0, __ksbsaPwaBase: undefined, __ksbsaPwaTrap: true }, '', window.location.href);
+      } catch {
+        // Ignore
+      }
+    };
+
+    window.addEventListener('popstate', onPopState);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      window.removeEventListener('pointerdown', armTrap, true);
+    };
+  }, [navigate, toast]);
+
+  return null;
+}
+
 export function App() {
   const framed = useFramed();
 
@@ -69,6 +154,7 @@ export function App() {
         <DownloadProvider>
           <AuthProvider>
           <QuizCaptureGuard />
+          <PwaBackGuard />
           <InstallAppPrompt />
           <div className="app-root" style={framed ? framedOffsets : undefined}>
             {framed && <StatusBar />}

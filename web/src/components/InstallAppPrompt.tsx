@@ -104,6 +104,44 @@ export function InstallAppPrompt() {
     }
   };
 
+  // Let hardware Back close the install sheet instead of exiting the browser page.
+  useEffect(() => {
+    if (!open) return;
+    const token = 'install-sheet';
+    let pushed = false;
+    let closedByPop = false;
+    try {
+      window.history.pushState({ ...(window.history.state ?? {}), __ksbsaInstallSheet: token }, '');
+      pushed = true;
+    } catch {
+      // Ignore history errors.
+    }
+
+    const onPopState = () => {
+      const st = window.history.state as { __ksbsaInstallSheet?: string } | null;
+      if (pushed && st?.__ksbsaInstallSheet !== token) {
+        pushed = false;
+        closedByPop = true;
+        setOpen(false);
+        try {
+          window.sessionStorage.setItem(SESSION_KEY, '1');
+        } catch {
+          // Ignore storage errors.
+        }
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      const st = window.history.state as { __ksbsaInstallSheet?: string } | null;
+      if (pushed && !closedByPop && st?.__ksbsaInstallSheet === token) {
+        pushed = false;
+        window.history.back();
+      }
+    };
+  }, [open]);
+
   if (!open) return null;
 
   const isIosFirst = platform === 'ios';

@@ -28,6 +28,9 @@ export function Sheet({ open, onClose, title, children, footer }: SheetProps) {
   const drag = useRef({ startY: 0, lastY: 0, startTime: 0, active: false });
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const sheetTokenRef = useRef(`sheet-${Math.random().toString(36).slice(2, 9)}`);
+  const pushedHistoryRef = useRef(false);
+  const closedByPopRef = useRef(false);
   const titleId = `sheet-title-${title.replace(/\s+/g, '-').toLowerCase()}`;
 
   useEffect(() => {
@@ -55,8 +58,38 @@ export function Sheet({ open, onClose, title, children, footer }: SheetProps) {
       }
     };
     document.addEventListener('keydown', onKeyDown);
+
+    // Push a history entry so the hardware/OS back button closes the sheet first.
+    const token = sheetTokenRef.current;
+    closedByPopRef.current = false;
+    pushedHistoryRef.current = false;
+    try {
+      window.history.pushState({ ...(window.history.state ?? {}), __ksbsaSheet: token }, '');
+      pushedHistoryRef.current = true;
+    } catch {
+      // Ignore history errors in restricted contexts.
+    }
+
+    const onPopState = () => {
+      const current = window.history.state as { __ksbsaSheet?: string } | null;
+      if (pushedHistoryRef.current && current?.__ksbsaSheet !== token) {
+        pushedHistoryRef.current = false;
+        closedByPopRef.current = true;
+        onCloseRef.current();
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+
     return () => {
       document.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('popstate', onPopState);
+      if (pushedHistoryRef.current && !closedByPopRef.current) {
+        const current = window.history.state as { __ksbsaSheet?: string } | null;
+        if (current?.__ksbsaSheet === token) {
+          pushedHistoryRef.current = false;
+          window.history.back();
+        }
+      }
       previouslyFocused?.focus?.({ preventScroll: true });
     };
   }, [open, mounted]);
