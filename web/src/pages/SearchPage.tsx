@@ -11,6 +11,7 @@ import { FileRow } from '../components/FileRow';
 import { FileSheet } from '../components/FileSheet';
 import { useStableTitle } from '../components/DeviceStage';
 import { useRefreshTick } from '../components/PullToRefresh';
+import { useSmartBack } from '../lib/navHistory';
 
 const RECENT_KEY = 'ksbsa-mobile:recent-searches';
 
@@ -28,6 +29,7 @@ function readRecent(): string[] {
 export function SearchPage() {
   useStableTitle('Search — KSBSA');
   const navigate = useNavigate();
+  const goBack = useSmartBack('/');
   const [searchParams] = useSearchParams();
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -120,11 +122,7 @@ export function SearchPage() {
         <button
           type="button"
           className="icon-btn icon-btn-fill"
-          onClick={() => {
-            const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
-            if (idx > 0) navigate(-1);
-            else navigate('/', { replace: true });
-          }}
+          onClick={goBack}
           aria-label="Back"
         >
           <ChevronLeft size={ICON_SIZE} strokeWidth={ICON_STROKE} />

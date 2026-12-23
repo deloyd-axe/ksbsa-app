@@ -35,16 +35,45 @@ function matchesFilters(item: ResourceItem, filters: LibraryFilters): boolean {
 export function LibraryPage() {
   useStableTitle('Library — KSBSA');
   const toast = useToast();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const initialLevel = searchParams.get('level');
-  const [filters, setFilters] = useState<LibraryFilters>(() => ({
-    ...DEFAULT_FILTERS,
-    level: LEVELS.some((l) => l.id === initialLevel)
-      ? (initialLevel as LibraryFilters['level'])
-      : 'all',
-    query: searchParams.get('q') ?? '',
-  }));
+  const filters = useMemo<LibraryFilters>(() => {
+    const l = searchParams.get('level');
+    const s = searchParams.get('semester');
+    const c = searchParams.get('category');
+    const e = searchParams.get('ext');
+    return {
+      level: LEVELS.some((item) => item.id === l) ? (l as LibraryFilters['level']) : 'all',
+      semester: s === 'sem-1' || s === 'sem-2' ? s : 'all',
+      category: CATEGORY_FILTERS.some((item) => item.id === c)
+        ? (c as LibraryFilters['category'])
+        : 'all',
+      ext:
+        e === 'pdf' ||
+        e === 'docx' ||
+        e === 'doc' ||
+        e === 'pptx' ||
+        e === 'ppt' ||
+        e === 'xlsx' ||
+        e === 'xls'
+          ? (e as LibraryFilters['ext'])
+          : 'all',
+      query: searchParams.get('q') ?? '',
+    };
+  }, [searchParams]);
+
+  const setFilters = (
+    next: LibraryFilters | ((prev: LibraryFilters) => LibraryFilters),
+  ) => {
+    const resolved = typeof next === 'function' ? next(filters) : next;
+    const params = new URLSearchParams();
+    if (resolved.level !== 'all') params.set('level', resolved.level);
+    if (resolved.semester !== 'all') params.set('semester', resolved.semester);
+    if (resolved.category !== 'all') params.set('category', resolved.category);
+    if (resolved.ext !== 'all') params.set('ext', resolved.ext);
+    if (resolved.query.trim()) params.set('q', resolved.query);
+    setSearchParams(params, { replace: true });
+  };
 
   const [resources, setResources] = useState<ResourceItem[]>([]);
   const [loading, setLoading] = useState(true);

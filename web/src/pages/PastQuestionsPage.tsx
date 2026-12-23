@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { CircleAlert, FileSearch, Search, Timer } from 'lucide-react';
 import { ICON_SIZE, ICON_STROKE } from '../lib/icons';
 import { fetchResources } from '../lib/api';
@@ -23,9 +23,44 @@ export function PastQuestionsPage() {
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
 
-  const [level, setLevel] = useState<'all' | AcademicLevel>('all');
-  const [semester, setSemester] = useState<'all' | SemesterCode>('all');
-  const [query, setQuery] = useState('');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawLevel = searchParams.get('level');
+  const rawSemester = searchParams.get('semester');
+  const level: 'all' | AcademicLevel = LEVELS.some((l) => l.id === rawLevel)
+    ? (rawLevel as AcademicLevel)
+    : 'all';
+  const semester: 'all' | SemesterCode =
+    rawSemester === 'sem-1' || rawSemester === 'sem-2' ? rawSemester : 'all';
+  const query = searchParams.get('q') ?? '';
+
+  const updateParams = (patch: {
+    level?: 'all' | AcademicLevel;
+    semester?: 'all' | SemesterCode;
+    q?: string;
+  }) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if ('level' in patch) {
+          if (!patch.level || patch.level === 'all') next.delete('level');
+          else next.set('level', patch.level);
+        }
+        if ('semester' in patch) {
+          if (!patch.semester || patch.semester === 'all') next.delete('semester');
+          else next.set('semester', patch.semester);
+        }
+        if ('q' in patch) {
+          if (!patch.q || !patch.q.trim()) next.delete('q');
+          else next.set('q', patch.q);
+        }
+        return next;
+      },
+      { replace: true },
+    );
+  };
+  const setLevel = (value: 'all' | AcademicLevel) => updateParams({ level: value });
+  const setSemester = (value: 'all' | SemesterCode) => updateParams({ semester: value });
+  const setQuery = (value: string) => updateParams({ q: value });
 
   const [activeFile, setActiveFile] = useState<ResourceItem | null>(null);
   const [selectionMode, setSelectionMode] = useState(false);

@@ -9,6 +9,7 @@ import { PullToRefresh } from './components/PullToRefresh';
 import { ToastProvider, useToast } from './components/Toast';
 import { AuthProvider } from './lib/authContext';
 import { useFramed } from './lib/framed';
+import { NavigationTracker, ScrollMemory, canGoBackInApp } from './lib/navHistory';
 import { ThemeProvider } from './lib/theme';
 import { COURSES } from './quiz/data/courses';
 import { loadExamSession } from './quiz/lib/examSession';
@@ -90,10 +91,12 @@ function PwaBackGuard() {
       if (exitingRef.current) return;
       const st = (window.history.state ?? {}) as Record<string, unknown>;
       if (st.__ksbsaPwaTrap || st.__ksbsaSheet || st.__ksbsaInstallSheet) return;
-      if (typeof st.idx === 'number' && st.idx > 0) return;
+      if (canGoBackInApp()) return;
+      const safeIdx = typeof st.idx === 'number' ? st.idx : 0;
+      if (safeIdx > 0) return;
       try {
-        window.history.replaceState({ ...st, idx: 0, __ksbsaPwaBase: true }, '');
-        window.history.pushState({ ...st, idx: 0, __ksbsaPwaTrap: true }, '', window.location.href);
+        window.history.replaceState({ ...st, idx: safeIdx, __ksbsaPwaBase: true }, '');
+        window.history.pushState({ ...st, idx: safeIdx, __ksbsaPwaTrap: true }, '', window.location.href);
       } catch {
         // Ignore history errors in restricted contexts.
       }
@@ -155,6 +158,8 @@ export function App() {
         <DownloadProvider>
           <AuthProvider>
           <QuizCaptureGuard />
+          <NavigationTracker />
+          <ScrollMemory />
           <PwaBackGuard />
           <PullToRefresh />
           <InstallAppPrompt />

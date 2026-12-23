@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { COURSE_SCOPES, SEMESTERS, SPECIALIZATIONS } from '../lib/constants';
 import { levelLabel } from '../lib/format';
 import type { AcademicLevel, Course } from '../lib/types';
@@ -13,7 +13,23 @@ interface CourseDirectoryProps {
 }
 
 export function CourseDirectory({ courses, level, loading, error, onRetry }: CourseDirectoryProps) {
-  const [selectedTrack, setSelectedTrack] = useState('all');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTrack = searchParams.get('track');
+  const selectedTrack =
+    level === 'level-300' && SPECIALIZATIONS.some((s) => s.id === rawTrack)
+      ? (rawTrack as string)
+      : 'all';
+  const setSelectedTrack = (next: string) => {
+    setSearchParams(
+      (prev) => {
+        const params = new URLSearchParams(prev);
+        if (next === 'all') params.delete('track');
+        else params.set('track', next);
+        return params;
+      },
+      { replace: true },
+    );
+  };
 
   if (loading) {
     return (

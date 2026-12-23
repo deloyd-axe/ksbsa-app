@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Search, ScrollText, Timer } from 'lucide-react';
 import { ICON_SIZE, ICON_STROKE } from '../lib/icons';
 import { asset } from '../lib/asset';
@@ -15,10 +15,29 @@ export function HomePage() {
   useStableTitle('KSBSA Resource Portal');
 
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [courses, setCourses] = useState<Course[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [level, setLevel] = useState<AcademicLevel>('level-100');
+  const rawLevel = searchParams.get('level');
+  const level: AcademicLevel = LEVELS.some((l) => l.id === rawLevel)
+    ? (rawLevel as AcademicLevel)
+    : 'level-100';
+  const selectLevel = useCallback(
+    (next: AcademicLevel) => {
+      setSearchParams(
+        (prev) => {
+          const params = new URLSearchParams(prev);
+          if (next === 'level-100') params.delete('level');
+          else params.set('level', next);
+          if (next !== 'level-300') params.delete('track');
+          return params;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const refreshTick = useRefreshTick();
 
@@ -153,7 +172,7 @@ export function HomePage() {
                   role="tab"
                   aria-selected={level === item.id}
                   className="segmented-item"
-                  onClick={() => setLevel(item.id)}
+                  onClick={() => selectLevel(item.id)}
                 >
                   {item.label}
                 </button>

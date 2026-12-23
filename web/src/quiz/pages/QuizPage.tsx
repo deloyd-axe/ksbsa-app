@@ -63,6 +63,15 @@ export function QuizPage() {
   const showToast = useToast();
   const course = useMemo(() => getCourseBySlug(slug), [slug]);
   const display = useMemo(() => (course ? quizDisplay(course) : null), [course]);
+  const quizListFallback = course
+    ? `/quizzes/${
+        course.year === 'year-1'
+          ? 'level-100'
+          : course.year === 'year-2'
+            ? 'level-200'
+            : 'level-300'
+      }/${course.semester}`
+    : '/quizzes';
 
   const [configs, setConfigs] = useState<CourseConfigMap>({});
   const [session, setSession] = useState<ExamSession | null>(() =>
@@ -319,7 +328,7 @@ export function QuizPage() {
   if (!course || !courseConfig || !display) {
     return (
       <div className="page">
-        <TopBar title="Quiz" backTo="/quizzes" />
+        <TopBar title="Quiz" backTo={quizListFallback} />
         <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
           <Lock size={30} strokeWidth={ICON_STROKE} className="text-ink" aria-hidden="true" />
           <h1 className="mt-4 font-display text-[22px] font-bold tracking-[-0.025em] text-ink">
@@ -340,7 +349,7 @@ export function QuizPage() {
     if (!courseConfig.isOpen) {
       return (
         <div className="page">
-          <TopBar title="Quiz" backTo="/quizzes" />
+          <TopBar title="Quiz" backTo={quizListFallback} />
           <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
             <Lock size={30} strokeWidth={ICON_STROKE} className="text-ink" aria-hidden="true" />
             <h1 className="mt-4 font-display text-[22px] font-bold tracking-[-0.025em] text-ink">
@@ -406,7 +415,7 @@ export function QuizPage() {
 
     return (
       <div className="page">
-        <TopBar title="Quiz" backTo="/quizzes" />
+        <TopBar title="Quiz" backTo={quizListFallback} />
 
         <div className="page-scroll page-enter">
           <div className="px-5 pb-6">
@@ -638,7 +647,7 @@ export function QuizPage() {
 
     return (
       <div className="page">
-        <TopBar title="Result" backTo="/quizzes" />
+        <TopBar title="Result" backTo={quizListFallback} />
 
         <div className="page-scroll page-enter">
           <div className="px-5 pb-8">
