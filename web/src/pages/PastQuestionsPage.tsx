@@ -11,6 +11,7 @@ import { FileRow } from '../components/FileRow';
 import { FileSheet } from '../components/FileSheet';
 import { SelectionDock } from '../components/SelectionDock';
 import { useStableTitle } from '../components/DeviceStage';
+import { useRefreshTick } from '../components/PullToRefresh';
 import { useToast } from '../components/Toast';
 
 export function PastQuestionsPage() {
@@ -31,6 +32,7 @@ export function PastQuestionsPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkProgress, setBulkProgress] = useState<BulkProgress | null>(null);
+  const refreshTick = useRefreshTick();
 
   useEffect(() => {
     let active = true;
@@ -49,7 +51,7 @@ export function PastQuestionsPage() {
     return () => {
       active = false;
     };
-  }, [reloadKey]);
+  }, [reloadKey, refreshTick]);
 
   const semestersPresent = useMemo(
     () => SEMESTERS.filter((s) => items.some((item) => item.semester === s.id)),

@@ -13,6 +13,7 @@ import { FileSheet } from '../components/FileSheet';
 import { FilterSheet, DEFAULT_FILTERS, type LibraryFilters } from '../components/FilterSheet';
 import { SelectionDock } from '../components/SelectionDock';
 import { useStableTitle } from '../components/DeviceStage';
+import { useRefreshTick } from '../components/PullToRefresh';
 import { useToast } from '../components/Toast';
 
 function matchesFilters(item: ResourceItem, filters: LibraryFilters): boolean {
@@ -56,6 +57,7 @@ export function LibraryPage() {
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkProgress, setBulkProgress] = useState<BulkProgress | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const refreshTick = useRefreshTick();
 
   useEffect(() => {
     let active = true;
@@ -74,7 +76,7 @@ export function LibraryPage() {
     return () => {
       active = false;
     };
-  }, [reloadKey]);
+  }, [reloadKey, refreshTick]);
 
   const filtered = useMemo(
     () => resources.filter((item) => matchesFilters(item, filters)),

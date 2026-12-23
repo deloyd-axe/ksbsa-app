@@ -19,6 +19,10 @@ async function getJson<T>(path: string): Promise<T> {
 
 const cache = new Map<string, Promise<unknown>>();
 
+export function clearApiCache(): void {
+  cache.clear();
+}
+
 const CACHE_PREFIX = 'ksbsa-cache:';
 
 function readCached<T>(key: string): T | null {

@@ -13,6 +13,7 @@ import { FileRow } from '../components/FileRow';
 import { FileSheet } from '../components/FileSheet';
 import { TopBar } from '../components/TopBar';
 import { useStableTitle } from '../components/DeviceStage';
+import { useRefreshTick } from '../components/PullToRefresh';
 import { useToast } from '../components/Toast';
 
 interface Detail {
@@ -33,6 +34,7 @@ export function CoursePage() {
 
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkProgress, setBulkProgress] = useState<BulkProgress | null>(null);
+  const refreshTick = useRefreshTick();
 
   useEffect(() => {
     if (!slug) return;
@@ -52,7 +54,7 @@ export function CoursePage() {
     return () => {
       active = false;
     };
-  }, [slug, reloadKey]);
+  }, [slug, reloadKey, refreshTick]);
 
   const materials = useMemo(
     () => (detail?.resources ?? []).filter((item) => item.section === 'material'),

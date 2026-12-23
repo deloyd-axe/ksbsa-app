@@ -9,6 +9,7 @@ import type { AcademicLevel, Course } from '../lib/types';
 import { CampaignCard } from '../components/CampaignCard';
 import { CourseDirectory } from '../components/CourseDirectory';
 import { useStableTitle } from '../components/DeviceStage';
+import { useRefreshTick } from '../components/PullToRefresh';
 
 export function HomePage() {
   useStableTitle('KSBSA Resource Portal');
@@ -19,6 +20,7 @@ export function HomePage() {
   const [error, setError] = useState('');
   const [level, setLevel] = useState<AcademicLevel>('level-100');
   const [searchQuery, setSearchQuery] = useState('');
+  const refreshTick = useRefreshTick();
 
   const submitSearch = (event: FormEvent) => {
     event.preventDefault();
@@ -45,7 +47,7 @@ export function HomePage() {
     };
   }, []);
 
-  useEffect(() => load(), [load]);
+  useEffect(() => load(), [load, refreshTick]);
 
   const levelCourses = useMemo(
     () => courses.filter((course) => course.level === level),

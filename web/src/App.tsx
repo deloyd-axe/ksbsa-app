@@ -5,6 +5,7 @@ import { HomeIndicator, StatusBar, framedOffsets } from './components/DeviceStag
 import { RequireAuth } from './components/RequireAuth';
 import { DownloadProvider } from './components/DownloadManager';
 import { InstallAppPrompt } from './components/InstallAppPrompt';
+import { PullToRefresh } from './components/PullToRefresh';
 import { ToastProvider, useToast } from './components/Toast';
 import { AuthProvider } from './lib/authContext';
 import { useFramed } from './lib/framed';
@@ -155,6 +156,7 @@ export function App() {
           <AuthProvider>
           <QuizCaptureGuard />
           <PwaBackGuard />
+          <PullToRefresh />
           <InstallAppPrompt />
           <div className="app-root" style={framed ? framedOffsets : undefined}>
             {framed && <StatusBar />}

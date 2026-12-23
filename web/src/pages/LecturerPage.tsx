@@ -8,6 +8,7 @@ import { CourseRow } from '../components/CourseRow';
 import { EmptyState } from '../components/EmptyState';
 import { TopBar } from '../components/TopBar';
 import { useStableTitle } from '../components/DeviceStage';
+import { useRefreshTick } from '../components/PullToRefresh';
 
 export function LecturerPage() {
   const { id } = useParams<{ id: string }>();
@@ -17,6 +18,7 @@ export function LecturerPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
+  const refreshTick = useRefreshTick();
 
   useEffect(() => {
     if (!id) return;
@@ -39,7 +41,7 @@ export function LecturerPage() {
     return () => {
       active = false;
     };
-  }, [id, reloadKey]);
+  }, [id, reloadKey, refreshTick]);
 
   useStableTitle(lecturer ? `${lecturer.name} — KSBSA` : 'Lecturer — KSBSA');
 

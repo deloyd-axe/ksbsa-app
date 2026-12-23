@@ -4,6 +4,7 @@ import { ICON_SIZE, ICON_STROKE } from '../../lib/icons';
 import { EmptyState } from '../../components/EmptyState';
 import { Sheet } from '../../components/Sheet';
 import { TopBar } from '../../components/TopBar';
+import { useRefreshTick } from '../../components/PullToRefresh';
 import { useToast } from '../../components/Toast';
 import { useStableTitle } from '../../components/DeviceStage';
 import { AnswerReview } from '../components/AnswerReview';
@@ -43,6 +44,7 @@ export function ResultsPage() {
   useStableTitle('Results — Quizzes — KSBSA');
 
   const { session: authSession, profile } = useAuth();
+  const refreshTick = useRefreshTick();
   const showToast = useToast();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SubmissionRecord[] | null>(null);
@@ -65,7 +67,7 @@ export function ResultsPage() {
     return () => {
       active = false;
     };
-  }, [profile, authSession]);
+  }, [profile, authSession, refreshTick]);
 
   const handleSearch = async (event: FormEvent) => {
     event.preventDefault();

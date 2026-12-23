@@ -10,6 +10,7 @@ import { EmptyState } from '../components/EmptyState';
 import { FileRow } from '../components/FileRow';
 import { FileSheet } from '../components/FileSheet';
 import { useStableTitle } from '../components/DeviceStage';
+import { useRefreshTick } from '../components/PullToRefresh';
 
 const RECENT_KEY = 'ksbsa-mobile:recent-searches';
 
@@ -37,6 +38,7 @@ export function SearchPage() {
   const [error, setError] = useState('');
   const [recent, setRecent] = useState<string[]>(() => readRecent());
   const [activeFile, setActiveFile] = useState<ResourceItem | null>(null);
+  const refreshTick = useRefreshTick();
 
   useEffect(() => {
     let active = true;
@@ -57,7 +59,7 @@ export function SearchPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [refreshTick]);
 
   useEffect(() => {
     if (!loading && !error) inputRef.current?.focus({ preventScroll: true });

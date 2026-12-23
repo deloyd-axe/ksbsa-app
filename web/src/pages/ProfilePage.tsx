@@ -6,6 +6,7 @@ import { AccountSheet, type AccountEditPatch } from '../components/AccountSheet'
 import { ProfileSettings } from '../components/ProfileSettings';
 import { Sheet } from '../components/Sheet';
 import { useStableTitle } from '../components/DeviceStage';
+import { useRefreshTick } from '../components/PullToRefresh';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../lib/authContext';
 import { makeAvatarDataUrl } from '../lib/avatar';
@@ -39,6 +40,7 @@ export function ProfilePage() {
   const [editOpen, setEditOpen] = useState(false);
   const [signOutOpen, setSignOutOpen] = useState(false);
   const [submissions, setSubmissions] = useState<SubmissionRecord[]>([]);
+  const refreshTick = useRefreshTick();
 
   useEffect(() => {
     if (!profile) return;
@@ -51,7 +53,7 @@ export function ProfilePage() {
     return () => {
       active = false;
     };
-  }, [profile]);
+  }, [profile, refreshTick]);
 
   if (!profile) return null;
 
